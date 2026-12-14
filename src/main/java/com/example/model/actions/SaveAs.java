@@ -2,8 +2,10 @@ package com.example.model.actions;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 
 import com.example.model.Page;
 import com.example.model.i18n.I18n;
@@ -13,6 +15,7 @@ import com.example.view.Toast;
 
 import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
+import javafx.scene.control.ButtonType;
 import javafx.stage.FileChooser;
 import javafx.stage.FileChooser.ExtensionFilter;
 import javafx.stage.Window;
@@ -38,14 +41,29 @@ public class SaveAs implements AppAction {
         chooser.getExtensionFilters().addAll(docxFilter, pdfFilter);
         chooser.setSelectedExtensionFilter(docxFilter);
 
-        File chosen = chooser.showSaveDialog(owner);
-        if (chosen == null) {
-            return;
+        Path current = session.getCurrentFile();
+        if (current != null) {
+            chooser.setInitialFileName(withoutExtension(current.getFileName().toString()));
+            File folder = current.toAbsolutePath().getParent().toFile();
+            if (folder.isDirectory())
+                chooser.setInitialDirectory(folder);
         }
 
-        boolean wantsPdf = chooser.getSelectedExtensionFilter() == pdfFilter;
-        Path target = ensureExtension(chosen, wantsPdf);
+        Path target;
+        do {
+            File chosen = chooser.showSaveDialog(owner);
+            if (chosen == null)
+                return;
+            target = target(chosen, chooser.getSelectedExtensionFilter() == pdfFilter);
+            if (target.equals(chosen.toPath()) || !Files.exists(target) || confirmReplace(target))
+                break;
+            chooser.setInitialFileName(withoutExtension(target.getFileName().toString()));
+        } while (true);
 
+        save(target);
+    }
+
+    void save(Path target) {
         try {
             if (target.toString().toLowerCase().endsWith(".pdf")) {
                 DocumentExporter.writePdf(pages, target);
@@ -61,12 +79,24 @@ public class SaveAs implements AppAction {
         }
     }
 
-    private Path ensureExtension(File file, boolean wantsPdf) {
-        String name = file.getName().toLowerCase();
-        if (name.endsWith(".pdf") || name.endsWith(".docx")) {
-            return file.toPath();
-        }
-        String ext = wantsPdf ? ".pdf" : ".docx";
-        return new File(file.getParentFile(), file.getName() + ext).toPath();
+    private boolean confirmReplace(Path target) {
+        Alert alert = new Alert(AlertType.CONFIRMATION, I18n.t("dialog.replace.content"));
+        alert.setTitle(I18n.t("file.saveAs.title"));
+        alert.setHeaderText(I18n.t("dialog.replace.header", target.getFileName()));
+        alert.initOwner(owner);
+        return alert.showAndWait().filter(b -> b == ButtonType.OK).isPresent();
+    }
+
+    static Path target(File chosen, boolean wantsPdf) {
+        String name = chosen.getName();
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".pdf") || lower.endsWith(".docx") && !wantsPdf)
+            return chosen.toPath();
+        String base = lower.endsWith(".docx") ? withoutExtension(name) : name;
+        return chosen.toPath().resolveSibling(base + (wantsPdf ? ".pdf" : ".docx"));
+    }
+
+    private static String withoutExtension(String name) {
+        return name.replaceFirst("(?i)\\.(docx|pdf)$", "");
     }
 }

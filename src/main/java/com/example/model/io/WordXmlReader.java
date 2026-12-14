@@ -1,6 +1,8 @@
 package com.example.model.io;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -11,7 +13,9 @@ import java.util.Objects;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
+import com.example.model.ParagraphStyle;
 import com.example.model.TextStyle;
+import com.example.model.Toc;
 import static com.example.model.io.Ooxml.A;
 import static com.example.model.io.Ooxml.MC;
 import static com.example.model.io.Ooxml.R;
@@ -37,9 +41,11 @@ import com.example.model.io.PageContent.FloatingTextBoxContent;
 import com.example.model.io.PageContent.ParagraphContent;
 import com.example.model.io.PageContent.RunContent;
 import com.example.model.language.maths.MathObject;
+import com.example.model.settings.HeaderFooter;
 import com.example.model.language.shapes.ShapeType;
 
 import javafx.scene.text.TextAlignment;
+
 
 final class WordXmlReader {
     private static final String CODE_STYLE = "TypOCode";
@@ -69,17 +75,18 @@ final class WordXmlReader {
         final boolean box;
         final List<ParagraphContent> sink;
         final boolean code;
-        final TextAlignment align;
+        final ParagraphStyle look;
         ParagraphContent para;
         boolean broke;
+        boolean hidden;
 
-        P(String pStyle, boolean box, List<ParagraphContent> sink, TextAlignment align) {
+        P(String pStyle, boolean box, List<ParagraphContent> sink, ParagraphStyle look) {
             this.pStyle = pStyle;
             this.box = box;
             this.sink = sink;
             this.code = CODE_STYLE.equals(pStyle);
-            this.align = code ? TextAlignment.LEFT : align;
-            this.para = new ParagraphContent(code, this.align);
+            this.look = look;
+            this.para = new ParagraphContent(code, look);
         }
     }
 
@@ -93,8 +100,15 @@ final class WordXmlReader {
     private final String docPath;
     private WordPackage pkg;
     private WordStyles styles;
+    private final WordLists bodyLists = new WordLists();
+    private final Deque<Field> fields = new ArrayDeque<>();
     private DocxSidecar sidecar = new DocxSidecar();
     private boolean pageNumbers;
+    private boolean inMargin;
+    private HeaderFooter.Content margins = HeaderFooter.Content.EMPTY;
+    private int sections;
+    private boolean firstHidden, firstNumbered, firstIsSpecial, endsWithNumber;
+    private ParagraphContent numberParagraph;
 
     private final List<PageContent> out = new ArrayList<>();
     private List<Draft> sectionPages = new ArrayList<>();
@@ -112,7 +126,7 @@ final class WordXmlReader {
 
         byte[] main = pkg.main();
         if (main == null)
-            throw new IllegalArgumentException("word/document.xml introuvable");
+            throw new IllegalArgumentException(docPath + " ?");
         Document doc = Ooxml.parse(main);
         Element body = kid(doc.getDocumentElement(), W, "body");
         if (body != null)
@@ -121,8 +135,12 @@ final class WordXmlReader {
 
         if (out.isEmpty())
             out.add(new PageContent(false));
-        for (PageContent pc : out)
+        finishMargins();
+        for (PageContent pc : out) {
             pc.showPageNumbers = pageNumbers;
+            pc.headerFooter = margins;
+        }
+        sidecar.applyFlow(out);
         return out;
     }
 
@@ -157,23 +175,27 @@ final class WordXmlReader {
         if (WordStyles.isOn(WordStyles.find(chain, "pageBreakBefore")) && !cur.isEmpty())
             newPage();
 
-        P ctx = new P(pStyle, false, null, WordStyles.alignment(chain));
-        if (!ctx.code) {
-            String prefix = styles.numberPrefix(chain);
-            if (!prefix.isEmpty())
-                ctx.para.runs.add(RunContent.text(prefix, TextStyle.DEFAULT));
-        }
+        P ctx = new P(pStyle, false, null, look(chain, pStyle));
+        ctx.hidden = isHidden();
         walkInline(p, ctx, false);
-        if (!(ctx.broke && ctx.para.runs.isEmpty()))
+        if (!((ctx.broke || ctx.hidden) && ctx.para.runs.isEmpty()))
             finishParagraph(ctx);
 
         Element sect = pPr == null ? null : kid(pPr, W, "sectPr");
         if (sect != null) {
             if ("continuous".equals(wval(kid(sect, W, "type"))))
-                noteFooter(sect);
+                noteMargins(sect);
             else
                 flush(sect);
         }
+    }
+
+    private ParagraphStyle look(List<Element> chain, String pStyle) {
+        PageContent before = out.isEmpty() ? null : out.get(out.size() - 1);
+        if (cur.paragraphs.isEmpty() && before != null && !before.paragraphs.isEmpty()
+                && sidecar.startsWithRest(out.size() + sectionPages.size()))
+            return before.paragraphs.get(before.paragraphs.size() - 1).style;
+        return bodyLists.read(styles.look(chain, pStyle), styles.listItem(chain));
     }
 
     private void finishParagraph(P ctx) {
@@ -183,7 +205,7 @@ final class WordXmlReader {
             cur.paragraphs.add(ctx.para);
             cur.estY += paragraphHeight(ctx.para);
         }
-        ctx.para = new ParagraphContent(ctx.code, ctx.align);
+        ctx.para = new ParagraphContent(ctx.code, ctx.look);
     }
 
     private static double paragraphHeight(ParagraphContent para) {
@@ -219,7 +241,11 @@ final class WordXmlReader {
                 switch (ln) {
                     case "r" -> readRun(e, ctx, inLink);
                     case "hyperlink" -> walkInline(e, ctx, true);
-                    case "ins", "moveTo", "smartTag", "customXml", "fldSimple", "dir", "bdo" ->
+                    case "fldSimple" -> {
+                        if (!replaceField(attr(e, W, "instr"), ctx, fieldStyle(e, ctx)))
+                            walkInline(e, ctx, inLink);
+                    }
+                    case "ins", "moveTo", "smartTag", "customXml", "dir", "bdo" ->
                         walkInline(e, ctx, inLink);
                     case "sdt" -> {
                         Element c = kid(e, W, "sdtContent");
@@ -272,6 +298,14 @@ final class WordXmlReader {
                 continue;
             switch (ln) {
                 case "t" -> sb.append(c.getTextContent());
+                case "fldChar" -> {
+                    flushText(ctx, sb, style);
+                    onField(attr(c, W, "fldCharType"), ctx, style);
+                }
+                case "instrText" -> {
+                    if (!fields.isEmpty())
+                        fields.peek().code.append(c.getTextContent());
+                }
                 case "tab" -> sb.append('\t');
                 case "noBreakHyphen" -> sb.append('-');
                 case "br" -> {
@@ -301,12 +335,60 @@ final class WordXmlReader {
     private void flushText(P ctx, StringBuilder sb, TextStyle style) {
         if (sb.length() == 0)
             return;
-        TextStyle st = ctx.code ? TextStyle.DEFAULT.withFontSize(style.fontSize()) : style;
+        TextStyle st = ctx.code ? style.withFontFamily(null) : style;
         addRun(ctx, RunContent.text(sb.toString(), st));
         sb.setLength(0);
     }
 
-    private static void addRun(P ctx, RunContent rc) {
+    private static final class Field {
+        final StringBuilder code = new StringBuilder();
+        boolean separated, hidden;
+    }
+
+    private boolean isHidden() {
+        return fields.stream().anyMatch(f -> f.hidden);
+    }
+
+    private void onField(String type, P ctx, TextStyle style) {
+        if (type.equals("begin")) {
+            fields.push(new Field());
+        } else if (!fields.isEmpty()) {
+            Field f = fields.peek();
+            if (!f.separated) {
+                f.separated = true;
+                f.hidden = replaceField(f.code.toString(), ctx, style);
+            }
+            if (type.equals("end"))
+                fields.pop();
+        }
+    }
+
+    private boolean replaceField(String code, P ctx, TextStyle style) {
+        String name = code.trim().split("[\\s\\\\]+")[0].toUpperCase(Locale.ROOT);
+        if (isHidden())
+            return false;
+        if (name.equals("TOC") && !ctx.box) {
+            ctx.para = new ParagraphContent(false, ParagraphStyle.DEFAULT.withSpaceAfter(12));
+            for (int i = 0; i < Toc.OBJECTS; i++)
+                addRun(ctx, RunContent.math(Toc.blank(), style.withBold(false)));
+            return true;
+        }
+        if (inMargin && (name.equals("PAGE") || name.equals("NUMPAGES"))) {
+            addRun(ctx, RunContent.math(new MathObject(name.equals("PAGE") ? MathObject.Type.PAGE_NUMBER
+                    : MathObject.Type.PAGE_COUNT, "1"), style));
+            return true;
+        }
+        return false;
+    }
+
+    private TextStyle fieldStyle(Element field, P ctx) {
+        Element rPr = kid(kid(field, W, "r"), W, "rPr");
+        return styles.runStyle(rPr, WordStyles.styleId(rPr, "rStyle"), ctx.pStyle, false);
+    }
+
+    private void addRun(P ctx, RunContent rc) {
+        if (isHidden())
+            return;
         List<RunContent> runs = ctx.para.runs;
         if (!rc.isMath() && !runs.isEmpty()) {
             RunContent last = runs.get(runs.size() - 1);
@@ -523,7 +605,15 @@ final class WordXmlReader {
                 fromEmu(lng(textOf(ph, "posOffset"))),
                 pv == null ? "page" : pv.getAttribute("relativeFrom"), textOf(pv, "align"),
                 fromEmu(lng(textOf(pv, "posOffset"))),
-                w, h, cur.estY, mk));
+                w, h, cur.estY, kid(anchor, WP, "wrapTopAndBottom") == null ? mk : (x, y) -> pushing(mk.make(x, y))));
+    }
+
+    private static Object pushing(Object content) {
+        if (content instanceof FloatingImageContent i)
+            i.pushesText = true;
+        else if (content instanceof FloatingTableContent t)
+            t.pushesText = true;
+        return content;
     }
 
     private static String textOf(Element parent, String local) {
@@ -596,22 +686,28 @@ final class WordXmlReader {
 
     private List<ParagraphContent> readBlockParagraphs(Element container) {
         List<ParagraphContent> sink = new ArrayList<>();
+        WordLists lists = new WordLists();
+        readBlockParagraphs(container, sink, lists);
+        return sink;
+    }
+
+    private void readBlockParagraphs(Element container, List<ParagraphContent> sink, WordLists lists) {
         for (Element e : elems(container)) {
-            if (!W.equals(e.getNamespaceURI()) || !e.getLocalName().equals("p"))
+            if (!W.equals(e.getNamespaceURI()))
+                continue;
+            if (inMargin && List.of("sdt", "sdtContent", "tbl", "tr", "tc").contains(e.getLocalName()))
+                readBlockParagraphs(e, sink, lists);
+            if (!e.getLocalName().equals("p"))
                 continue;
             Element pPr = kid(e, W, "pPr");
             String pStyle = WordStyles.styleId(pPr, "pStyle");
             List<Element> chain = styles.pprChain(pPr, pStyle);
-            P ctx = new P(pStyle, true, sink, WordStyles.alignment(chain));
-            if (!ctx.code) {
-                String prefix = styles.numberPrefix(chain);
-                if (!prefix.isEmpty())
-                    ctx.para.runs.add(RunContent.text(prefix, TextStyle.DEFAULT));
-            }
+            P ctx = new P(pStyle, true, sink, lists.read(styles.look(chain, pStyle), styles.listItem(chain)));
+            ctx.hidden = isHidden();
             walkInline(e, ctx, false);
-            finishParagraph(ctx);
+            if (!(ctx.hidden && ctx.para.runs.isEmpty()))
+                finishParagraph(ctx);
         }
-        return sink;
     }
 
     private TableDraft parseTable(Element tbl) {
@@ -738,27 +834,77 @@ final class WordXmlReader {
         };
     }
 
-    private void noteFooter(Element sect) {
-        for (Element fr : kids(sect, W, "footerReference")) {
-            if (!"default".equals(attr(fr, W, "type")))
+    private void noteMargins(Element sect) {
+        String header = marginText(sect, "headerReference", "default");
+        String footer = marginText(sect, "footerReference", "default");
+        boolean numbered = endsWithNumber;
+        if (sections++ == 0) {
+            boolean title = WordStyles.isOn(kid(sect, W, "titlePg"));
+            firstHidden = isBlank(title ? marginText(sect, "headerReference", "first") : header)
+                    && isBlank(title ? marginText(sect, "footerReference", "first") : footer);
+            firstNumbered = title ? endsWithNumber : numbered;
+            firstIsSpecial = title;
+        }
+        pageNumbers |= numbered || sections == 1 && firstNumbered;
+        if (isBlank(margins.header()) && !isBlank(header))
+            margins = margins.withText(true, header);
+        if (isBlank(margins.footer()) && !isBlank(footer))
+            margins = margins.withText(false, footer);
+    }
+
+    private void finishMargins() {
+        if (pageNumbers && !firstNumbered && firstHidden && (firstIsSpecial || sections > 1)) {
+            pageNumbers = false;
+            List<ParagraphContent> footer = isBlank(margins.footer()) ? new ArrayList<>()
+                    : CellCodec.parse(margins.footer());
+            footer.add(numberParagraph);
+            margins = margins.withText(false, CellCodec.serialize(footer));
+        }
+        boolean any = !isBlank(margins.header()) || !isBlank(margins.footer());
+        margins = margins.withHiddenOnFirst(any && firstHidden && (firstIsSpecial || sections > 1));
+    }
+
+    private static boolean isBlank(String text) {
+        return text == null || text.isEmpty();
+    }
+
+    private String marginText(Element sect, String reference, String type) {
+        endsWithNumber = false;
+        for (Element ref : kids(sect, W, reference)) {
+            if (!type.equals(attr(ref, W, "type")))
                 continue;
-            byte[] b = pkg.related(attr(fr, R, "id"));
-            if (b == null)
-                continue;
+            String path = pkg.relatedPath(attr(ref, R, "id"));
+            if (path == null || parts.get(path) == null)
+                return null;
             try {
-                Element root = Ooxml.parse(b).getDocumentElement();
-                var instr = root.getElementsByTagNameNS(W, "instrText");
-                for (int i = 0; i < instr.getLength(); i++)
-                    if (instr.item(i).getTextContent().trim().toUpperCase(Locale.ROOT).startsWith("PAGE"))
-                        pageNumbers = true;
-                var simple = root.getElementsByTagNameNS(W, "fldSimple");
-                for (int i = 0; i < simple.getLength(); i++)
-                    if (((Element) simple.item(i)).getAttributeNS(W, "instr").trim().toUpperCase(Locale.ROOT)
-                            .startsWith("PAGE"))
-                        pageNumbers = true;
-            } catch (Exception ignored) {
+                WordXmlReader reader = new WordXmlReader(parts, path);
+                reader.pkg = new WordPackage(parts, path);
+                reader.styles = styles;
+                reader.inMargin = true;
+                List<ParagraphContent> text = reader.readBlockParagraphs(
+                        Ooxml.parse(parts.get(path)).getDocumentElement());
+                removeBlankEnd(text);
+                if (reference.equals("footerReference") && !text.isEmpty() && isPageNumber(text.get(text.size() - 1))) {
+                    endsWithNumber = true;
+                    numberParagraph = text.remove(text.size() - 1);
+                    removeBlankEnd(text);
+                }
+                return text.isEmpty() ? "" : CellCodec.serialize(text);
+            } catch (Exception e) {
+                return null;
             }
         }
+        return null;
+    }
+
+    private static void removeBlankEnd(List<ParagraphContent> text) {
+        while (!text.isEmpty() && text.get(text.size() - 1).runs.isEmpty())
+            text.remove(text.size() - 1);
+    }
+
+    private static boolean isPageNumber(ParagraphContent p) {
+        return p.style.alignment() == TextAlignment.CENTER && p.runs.size() == 1 && p.runs.get(0).isMath()
+                && p.runs.get(0).math.getType() == MathObject.Type.PAGE_NUMBER;
     }
 
     private void flush(Element sect) {
@@ -768,7 +914,7 @@ final class WordXmlReader {
         boolean hasMargins = false;
         boolean landscape = false;
         if (sect != null) {
-            noteFooter(sect);
+            noteMargins(sect);
             Element sz = kid(sect, W, "pgSz");
             if (sz != null) {
                 double w = num(attr(sz, W, "w"), 0) / 20.0;

@@ -26,6 +26,8 @@ final class DocxSidecar {
     record Entry(String signature, String value) {
     }
 
+    private static final String FLOW_ID = "typo-flow";
+
     private final Map<String, Entry> entries = new LinkedHashMap<>();
 
     void put(String id, String signature, String value) {
@@ -34,6 +36,30 @@ final class DocxSidecar {
 
     Entry get(String id) {
         return entries.get(id);
+    }
+
+    void putFlow(List<PageContent> pages) {
+        StringBuilder flow = new StringBuilder();
+        for (PageContent p : pages)
+            flow.append(p.joinsPrevious ? 'J' : p.continuation ? 'C' : 'B');
+        if (flow.indexOf("J") >= 0 || flow.indexOf("C") >= 0)
+            put(FLOW_ID, String.valueOf(pages.size()), flow.toString());
+    }
+
+    boolean startsWithRest(int page) {
+        Entry e = entries.get(FLOW_ID);
+        return e != null && page < e.value().length() && e.value().charAt(page) == 'J';
+    }
+
+    void applyFlow(List<PageContent> pages) {
+        Entry e = entries.get(FLOW_ID);
+        if (e == null || e.value().length() != pages.size())
+            return;
+        for (int i = 1; i < pages.size(); i++) {
+            char c = e.value().charAt(i);
+            pages.get(i).continuation = c != 'B';
+            pages.get(i).joinsPrevious = c == 'J';
+        }
     }
 
     byte[] toXml() {
@@ -46,6 +72,11 @@ final class DocxSidecar {
         }
         sb.append("</typo:data>");
         return sb.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    static boolean isIn(Map<String, byte[]> parts) {
+        return parts.entrySet().stream().anyMatch(p -> p.getKey().startsWith("customXml/item")
+                && new String(p.getValue(), StandardCharsets.UTF_8).contains(NS));
     }
 
     static DocxSidecar parse(Map<String, byte[]> parts) {

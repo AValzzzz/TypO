@@ -22,6 +22,8 @@ final class Ooxml {
     static final String WPS = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
     static final String MC = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 
+    static final String TYPO = "urn:typo:docx:1";
+
     static final double EMU_PER_PT = 12700.0;
 
     private Ooxml() {

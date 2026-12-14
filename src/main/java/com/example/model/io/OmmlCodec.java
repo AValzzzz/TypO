@@ -35,7 +35,7 @@ final class OmmlCodec {
     }
 
     static String write(MathObject o, String rpr) {
-        if (o.getType() == MathObject.Type.IMAGE)
+        if (!o.getType().isMath())
             return "";
         return expr(MathSyntax.fromObject(o), rpr);
     }

@@ -15,6 +15,7 @@ public class CommandResult {
     private ShapeType shape;
     private boolean arrow = false;
     private boolean table = false;
+    private boolean toc = false;
 
     public CommandResult(String text) {
         this(text, 0, 0, null, null);
@@ -45,6 +46,16 @@ public class CommandResult {
         CommandResult r = new CommandResult("");
         r.arrow = true;
         return r;
+    }
+
+    public static CommandResult ofToc() {
+        CommandResult r = new CommandResult("");
+        r.toc = true;
+        return r;
+    }
+
+    public boolean isToc() {
+        return toc;
     }
 
     public static CommandResult ofTable() {

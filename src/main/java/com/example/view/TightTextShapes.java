@@ -139,7 +139,7 @@ final class TightTextShapes {
         return lines.computeIfAbsent(key, k -> new Line(r[1], r[3]));
     }
 
-    private static double[] metrics(Font font) {
+    static double[] metrics(Font font) {
         return METRICS.computeIfAbsent(font, f -> {
             Text probe = new Text("Hg");
             probe.setFont(f);

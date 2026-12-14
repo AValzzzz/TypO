@@ -1,5 +1,7 @@
 package com.example.view;
 
+import javafx.geometry.BoundingBox;
+import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Cursor;
 import javafx.scene.Group;
@@ -9,10 +11,13 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Line;
+import javafx.scene.transform.Rotate;
 
 public abstract class BoxOverlay extends Group implements Layerable {
     private static final double ROTATE_HANDLE_OFFSET = 30;
     private static final double ROTATE_SNAP_DEGREES = 15;
+    private static final Cursor[] RESIZE_CURSORS = { Cursor.E_RESIZE, Cursor.SE_RESIZE, Cursor.S_RESIZE,
+            Cursor.SW_RESIZE };
     private static final MenuSlot MENU = new MenuSlot();
 
     protected final Node content;
@@ -20,14 +25,17 @@ public abstract class BoxOverlay extends Group implements Layerable {
     private final Region resizeHandle = Handles.sizedSquare(Cursor.SE_RESIZE);
     private final Region rotateHandle = Handles.round(Handles.GREEN, Cursor.HAND);
     private final Line rotateLine = new Line();
+    private final Group handles = new Group(rotateLine, resizeHandle, rotateHandle);
+    private final Rotate spin = new Rotate();
     private final MoveDrag move = new MoveDrag(this, () -> this.snap);
     private SnapGuides snap;
     private Runnable onDelete;
 
     private double width, height;
+    private Point2D fixedCorner;
     private double rotation;
     private boolean selected, resizing, rotating, handleSuppressed;
-    private double resizeStartLocalX, resizeStartLocalY, resizeStartWidth, resizeStartHeight;
+    private double resizeStartX, resizeStartY, resizeStartWidth, resizeStartHeight;
 
     protected BoxOverlay(Node content, double x, double y, double width, double height, double minSize) {
         this.content = content;
@@ -37,7 +45,9 @@ public abstract class BoxOverlay extends Group implements Layerable {
         rotateLine.setMouseTransparent(true);
         rotateLine.setVisible(false);
 
-        getChildren().addAll(content, rotateLine, resizeHandle, rotateHandle);
+        content.getTransforms().add(spin);
+        handles.getTransforms().add(spin);
+        getChildren().addAll(content, handles);
         setLayoutX(x);
         setLayoutY(y);
         setSize(width, height);
@@ -69,6 +79,8 @@ public abstract class BoxOverlay extends Group implements Layerable {
         width = w;
         height = h;
         resizeContent(w, h);
+        spin.setPivotX(w / 2);
+        spin.setPivotY(h / 2);
         resizeHandle.setLayoutX(w - Handles.SIZE / 2);
         resizeHandle.setLayoutY(h - Handles.SIZE / 2);
         double cx = w / 2;
@@ -78,6 +90,10 @@ public abstract class BoxOverlay extends Group implements Layerable {
         rotateLine.setStartY(0);
         rotateLine.setEndX(cx);
         rotateLine.setEndY(-ROTATE_HANDLE_OFFSET);
+    }
+
+    final Bounds rotatedBounds() {
+        return spin.transform(new BoundingBox(0, 0, width, height));
     }
 
     protected final double width() {
@@ -90,7 +106,8 @@ public abstract class BoxOverlay extends Group implements Layerable {
 
     public void setRotation(double degrees) {
         rotation = ((degrees % 360) + 360) % 360;
-        content.setRotate(rotation);
+        spin.setAngle(rotation);
+        resizeHandle.setCursor(RESIZE_CURSORS[(int) Math.round((rotation + 45) / 45) % 4]);
     }
 
     protected final double rotation() {
@@ -150,22 +167,27 @@ public abstract class BoxOverlay extends Group implements Layerable {
 
     private void installResizeHandlers() {
         resizeHandle.setOnMousePressed(e -> {
-            Point2D p = sceneToLocal(e.getSceneX(), e.getSceneY());
-            resizeStartLocalX = p.getX();
-            resizeStartLocalY = p.getY();
+            Point2D p = getParent().sceneToLocal(e.getSceneX(), e.getSceneY());
+            resizeStartX = p.getX();
+            resizeStartY = p.getY();
+            fixedCorner = spin.transform(0, 0).add(getLayoutX(), getLayoutY());
             resizeStartWidth = width;
             resizeStartHeight = height;
             resizing = true;
             e.consume();
         });
         resizeHandle.setOnMouseDragged(e -> {
-            Point2D p = sceneToLocal(e.getSceneX(), e.getSceneY());
-            double dx = p.getX() - resizeStartLocalX;
-            double dy = p.getY() - resizeStartLocalY;
+            Point2D p = getParent().sceneToLocal(e.getSceneX(), e.getSceneY());
+            Point2D d = new Rotate(-rotation).transform(p.getX() - resizeStartX, p.getY() - resizeStartY);
+            double dx = d.getX();
+            double dy = d.getY();
             if (e.isControlDown())
                 resizeProportionally(dx, dy);
             else
                 resizeFreely(dx, dy, e);
+            Point2D corner = spin.transform(0, 0);
+            setLayoutX(fixedCorner.getX() - corner.getX());
+            setLayoutY(fixedCorner.getY() - corner.getY());
             e.consume();
         });
         resizeHandle.setOnMouseReleased(e -> endGesture(e));
@@ -183,7 +205,7 @@ public abstract class BoxOverlay extends Group implements Layerable {
     private void resizeFreely(double dx, double dy, MouseEvent e) {
         double w = Math.max(minSize, resizeStartWidth + dx);
         double h = Math.max(minSize, resizeStartHeight + dy);
-        if (snap != null) {
+        if (snap != null && rotation == 0) {
             double[] s = snap.resize(this, w, h, true, true, e.isAltDown());
             w = Math.max(minSize, s[0]);
             h = Math.max(minSize, s[1]);

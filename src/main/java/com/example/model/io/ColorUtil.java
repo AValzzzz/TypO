@@ -18,6 +18,15 @@ public class ColorUtil {
                 Math.round(c.getBlue() * 255));
     }
 
+    public static String toHexWithOpacity(Color c) {
+        return c == null || c.getOpacity() >= 1 ? toHex(c)
+                : toHex(c) + String.format("%02X", Math.round(c.getOpacity() * 255));
+    }
+
+    public static Color onWhite(Color c) {
+        return Color.WHITE.interpolate(opaque(c), c.getOpacity());
+    }
+
     public static Color fromHex(String hex) {
         if (hex == null || hex.isEmpty() || "auto".equalsIgnoreCase(hex))
             return null;

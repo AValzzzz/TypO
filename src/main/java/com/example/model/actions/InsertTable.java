@@ -23,8 +23,8 @@ public class InsertTable implements AppAction {
 
     @Override
     public void execute() {
-        double x = AppSettings.cmToPx(AppSettings.getInstance().getMarginLeft());
-        double y = AppSettings.cmToPx(AppSettings.getInstance().getMarginTop());
+        double x = AppSettings.cmToPx(page.getMargins().left());
+        double y = AppSettings.cmToPx(page.getMargins().top());
 
         Optional<Bounds> caret = page.getEditor().getCaretBounds();
         if (caret.isPresent()) {

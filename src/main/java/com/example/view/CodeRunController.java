@@ -9,6 +9,8 @@ import org.fxmisc.richtext.model.TwoDimensional.Bias;
 import com.example.model.Page;
 import com.example.model.code.run.CodeBlocks;
 import com.example.model.code.run.CodeBlocks.Block;
+import com.example.model.code.run.CodeBlocks.Line;
+import com.example.model.code.run.CodeBlocks.Part;
 import com.example.model.code.run.CodeRunner;
 import com.example.model.i18n.I18n;
 
@@ -24,6 +26,14 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.layout.Pane;
 
 public class CodeRunController {
+    public interface Document {
+        List<Page> chainOf(Page page);
+
+        int positionOf(Page page, int offset);
+
+        Page pageAt(int position);
+    }
+
     private static boolean approved;
 
     public static void resetApproval() {
@@ -42,58 +52,64 @@ public class CodeRunController {
         }
     }
 
-    private final RichTextArea editor;
-    private final Pane pane;
+    private final Document document;
     private final List<Entry> entries = new ArrayList<>();
     private boolean repositionScheduled;
 
-    public CodeRunController(Page page) {
-        this.editor = page.getEditor();
-        this.pane = page.getPane();
-
-        editor.plainTextChanges().subscribe(change -> {
-            int pos = change.getPosition();
-            int removed = change.getRemoved().length();
-            int inserted = change.getInserted().length();
-            for (Entry e : entries) {
-                if (e.anchor >= pos + removed)
-                    e.anchor += inserted - removed;
-                else if (e.anchor > pos)
-                    e.anchor = pos;
-            }
-            scheduleReposition();
-        });
-        pane.widthProperty().addListener((obs, o, n) -> scheduleReposition());
-        pane.heightProperty().addListener((obs, o, n) -> scheduleReposition());
+    public CodeRunController(Document document) {
+        this.document = document;
     }
 
-    public List<MenuItem> contextItems(double screenX, double screenY) {
+    public void track(Page page) {
+        page.getPane().widthProperty().addListener((obs, o, n) -> scheduleReposition());
+        page.getPane().heightProperty().addListener((obs, o, n) -> scheduleReposition());
+    }
+
+    public void textChanged(int position, int removed, int inserted) {
+        for (Entry e : entries) {
+            if (e.anchor >= position + removed)
+                e.anchor += inserted - removed;
+            else if (e.anchor > position)
+                e.anchor = position;
+        }
+        scheduleReposition();
+    }
+
+    public void closeAll() {
+        for (Entry e : new ArrayList<>(entries))
+            dispose(e);
+    }
+
+    public List<MenuItem> contextItems(Page page, double screenX, double screenY) {
+        RichTextArea editor = page.getEditor();
         Point2D p = editor.screenToLocal(screenX, screenY);
         if (p == null)
             return List.of();
         int offset = Math.min(editor.hit(p.getX(), p.getY()).getInsertionIndex(), editor.getLength());
         int paragraph = editor.offsetToPosition(offset, Bias.Forward).getMajor();
-        Block block = CodeBlocks.at(editor, paragraph);
+        List<Line> lines = CodeBlocks.lines(document.chainOf(page));
+        Block block = CodeBlocks.at(lines, CodeBlocks.indexOf(lines, page, paragraph));
         if (block == null)
             return List.of();
 
-        String name = CodeRunner.displayName(CodeBlocks.tag(editor, block));
+        String name = CodeRunner.displayName(CodeBlocks.tag(lines, block));
         MenuItem item = new MenuItem(name != null
                 ? I18n.t("code.run", name)
                 : I18n.t("code.runUnsupported"));
         item.setDisable(name == null);
-        item.setOnAction(e -> run(block));
+        item.setOnAction(e -> run(page, lines, block));
         return List.of(new SeparatorMenuItem(), item);
     }
 
-    private void run(Block block) {
-        String tag = CodeBlocks.tag(editor, block);
+    private void run(Page page, List<Line> lines, Block block) {
+        String tag = CodeBlocks.tag(lines, block);
         String name = CodeRunner.displayName(tag);
-        if (name == null || !confirm())
+        if (name == null || !confirm(page))
             return;
 
-        String code = CodeBlocks.code(editor, block);
-        int anchor = editor.getAbsolutePosition(block.close(), 0);
+        String code = CodeBlocks.code(lines, block);
+        Part fence = lines.get(block.close()).parts().get(0);
+        int anchor = document.positionOf(fence.page(), fence.offset());
         Entry entry = entries.stream().filter(e -> e.anchor == anchor).findFirst().orElseGet(() -> create(anchor));
 
         entry.stop();
@@ -101,7 +117,6 @@ public class CodeRunController {
         entry.overlay.begin(name);
         Motion.fadeSlideIn(entry.overlay, -10, 0);
         entry.overlay.setCollapsed(false);
-        entry.overlay.toFront();
         scheduleReposition();
 
         entry.execution = CodeRunner.run(tag, code,
@@ -121,31 +136,31 @@ public class CodeRunController {
         entry.overlay.setOnStop(entry::stop);
         entry.overlay.setOnClose(() -> dispose(entry));
         entries.add(entry);
-        pane.getChildren().add(entry.overlay);
         return entry;
     }
 
     private void dispose(Entry entry) {
         entry.generation++;
         entry.stop();
-        pane.getChildren().remove(entry.overlay);
+        if (entry.overlay.getParent() instanceof Pane pane)
+            pane.getChildren().remove(entry.overlay);
         entries.remove(entry);
     }
 
-    private boolean confirm() {
+    private boolean confirm(Page page) {
         if (approved)
             return true;
         ButtonType run = new ButtonType(I18n.t("code.confirm.button"), ButtonData.OK_DONE);
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION, I18n.t("code.confirm.content"), run, ButtonType.CANCEL);
         alert.setTitle(I18n.t("code.confirm.title"));
         alert.setHeaderText(I18n.t("code.confirm.header"));
-        if (pane.getScene() != null)
-            alert.initOwner(pane.getScene().getWindow());
+        if (page.getPane().getScene() != null)
+            alert.initOwner(page.getPane().getScene().getWindow());
         approved = alert.showAndWait().filter(b -> b == run).isPresent();
         return approved;
     }
 
-    private void scheduleReposition() {
+    public void scheduleReposition() {
         if (repositionScheduled || entries.isEmpty())
             return;
         repositionScheduled = true;
@@ -155,27 +170,39 @@ public class CodeRunController {
         });
     }
 
-    private boolean isClosingFence(int anchor) {
-        if (anchor < 0 || anchor > editor.getLength())
-            return false;
-        int paragraph = editor.offsetToPosition(anchor, Bias.Forward).getMajor();
-        Block block = CodeBlocks.at(editor, paragraph);
-        return block != null && block.close() == paragraph;
+    private int closingFence(Page page, int anchor) {
+        RichTextArea editor = page.getEditor();
+        int offset = anchor - document.positionOf(page, 0);
+        if (offset < 0 || offset > editor.getLength())
+            return -1;
+        int paragraph = editor.offsetToPosition(offset, Bias.Forward).getMajor();
+        List<Line> lines = CodeBlocks.lines(document.chainOf(page));
+        int line = CodeBlocks.indexOf(lines, page, paragraph);
+        Block block = CodeBlocks.at(lines, line);
+        return block != null && block.close() == line ? paragraph : -1;
     }
 
     private void reposition() {
-        Bounds editorBounds = pane.sceneToLocal(editor.localToScene(editor.getBoundsInLocal()));
-        Insets in = editor.getInsets();
-        double left = Math.max(0, editorBounds.getMinX() + in.getLeft());
-        double right = Math.min(pane.getWidth(), editorBounds.getMaxX() - in.getRight());
-        double width = Math.max(100, right - left);
-
         for (Entry e : new ArrayList<>(entries)) {
-            if (!isClosingFence(e.anchor)) {
+            Page page = document.pageAt(e.anchor);
+            int paragraph = page == null ? -1 : closingFence(page, e.anchor);
+            if (paragraph < 0) {
                 dispose(e);
                 continue;
             }
-            int paragraph = editor.offsetToPosition(e.anchor, Bias.Forward).getMajor();
+            RichTextArea editor = page.getEditor();
+            Pane pane = page.getPane();
+            if (e.overlay.getParent() != pane) {
+                if (e.overlay.getParent() instanceof Pane old)
+                    old.getChildren().remove(e.overlay);
+                pane.getChildren().add(e.overlay);
+            }
+            Bounds editorBounds = pane.sceneToLocal(editor.localToScene(editor.getBoundsInLocal()));
+            Insets in = editor.getInsets();
+            double left = Math.max(0, editorBounds.getMinX() + in.getLeft());
+            double right = Math.min(pane.getWidth(), editorBounds.getMaxX() - in.getRight());
+            double width = Math.max(100, right - left);
+
             Optional<Bounds> bounds = editor.getParagraphBoundsOnScreen(paragraph);
             if (bounds.isEmpty()) {
                 e.overlay.setVisible(false);
@@ -185,7 +212,8 @@ public class CodeRunController {
             double bottomScreen = bounds.get().getMaxY();
             int fenceLength = editor.getParagraphLength(paragraph);
             if (fenceLength > 0) {
-                Optional<Bounds> text = editor.getCharacterBoundsOnScreen(e.anchor, e.anchor + fenceLength);
+                Optional<Bounds> text = editor.getCharacterBoundsOnScreen(
+                        editor.getAbsolutePosition(paragraph, 0), editor.getAbsolutePosition(paragraph, fenceLength));
                 if (text.isPresent())
                     bottomScreen = Math.min(bottomScreen, text.get().getMaxY() + 2);
             }

@@ -9,6 +9,11 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.shape.SVGPath;
 
 public final class Icons {
+    public static final String NEW = "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6";
+    public static final String UP = "M6 15l6-6 6 6";
+    public static final String DOWN = "M6 9l6 6 6-6";
+    public static final String RIGHT = "M9 6l6 6-6 6";
+    public static final String CLOSE = "M6 6l12 12 M18 6L6 18";
     public static final String OPEN = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
     public static final String SAVE = "M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z "
             + "M17 21v-8H7v8 M7 3v5h8";

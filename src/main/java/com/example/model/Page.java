@@ -5,13 +5,16 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 import com.example.model.language.shapes.ShapeType;
 import com.example.model.settings.AppSettings;
+import com.example.model.settings.Margins;
 import com.example.view.ArrowOverlay;
 import com.example.view.ImageOverlay;
 import com.example.view.Layerable;
+import com.example.view.MarginTexts;
 import com.example.view.Motion;
 import com.example.view.RichTextArea;
 import com.example.view.ShapeOverlay;
@@ -19,7 +22,7 @@ import com.example.view.SnapGuides;
 import com.example.view.TableOverlay;
 import com.example.view.TextBoxOverlay;
 
-import javafx.geometry.Insets;
+import javafx.collections.MapChangeListener;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -42,6 +45,12 @@ public class Page {
     private final List<TextBoxOverlay> textBoxOverlays = new ArrayList<>();
     private final List<Layerable> layers = new ArrayList<>();
     private Runnable onLayersChanged;
+    private Runnable onObstaclesChanged = () -> {
+    };
+    private Margins margins;
+    private final MarginTexts marginTexts;
+    private boolean continuation;
+    private boolean joinsPrevious;
 
     public Page(Pane pane, RichTextArea textEditor) {
         this.pane = pane;
@@ -56,6 +65,7 @@ public class Page {
         pageNumberLabel.layoutYProperty().bind(pane.heightProperty().subtract(FOOTER_OFFSET));
         pageNumberLabel.visibleProperty().bind(AppSettings.getInstance().showPageNumbersProperty());
         pane.getChildren().add(pageNumberLabel);
+        marginTexts = new MarginTexts(pane, editor);
         snapGuides = new SnapGuides(pane, this::snapRectsExcept);
     }
 
@@ -79,6 +89,27 @@ public class Page {
         return null;
     }
 
+    public boolean isContinuation() {
+        return continuation;
+    }
+
+    public boolean joinsPrevious() {
+        return joinsPrevious;
+    }
+
+    public void setFlow(boolean continuation, boolean joinsPrevious) {
+        this.continuation = continuation;
+        this.joinsPrevious = continuation && joinsPrevious;
+    }
+
+    public boolean isDrained() {
+        return joinsPrevious && editor.getLength() == 0;
+    }
+
+    public MarginTexts getMarginTexts() {
+        return marginTexts;
+    }
+
     public Pane getPane() {
         return pane;
     }
@@ -98,6 +129,7 @@ public class Page {
     public ImageOverlay addImageOverlay(Image image, double x, double y, double width, double height,
             String format, String base64) {
         ImageOverlay overlay = new ImageOverlay(image, x, y, width, height, format, base64);
+        overlay.setOnDelete(() -> remove(overlay));
         overlay.setSnap(snapGuides);
         return adopt(overlay, imageOverlays);
     }
@@ -122,6 +154,7 @@ public class Page {
             remove(overlay);
             editor.requestFocus();
         });
+        overlay.setOnRowAdded(this::fireLayersChanged);
         overlay.setSnap(snapGuides);
         return adopt(overlay, tableOverlays);
     }
@@ -133,20 +166,37 @@ public class Page {
         return adopt(overlay, textBoxOverlays);
     }
 
+    public List<SnapGuides.Rect> getObstacles() {
+        return layers.stream().filter(Layerable::isPushingText).map(l -> SnapGuides.rectOf(l.node()))
+                .filter(Objects::nonNull).sorted(Comparator.comparingDouble(SnapGuides.Rect::y)).toList();
+    }
+
+    public void setOnObstaclesChanged(Runnable listener) {
+        onObstaclesChanged = listener;
+    }
+
     private <T extends Layerable> T adopt(T overlay, List<T> typed) {
+        overlay.node().boundsInParentProperty().addListener((obs, o, n) -> {
+            if (overlay.isPushingText())
+                onObstaclesChanged.run();
+        });
+        overlay.node().getProperties().addListener((MapChangeListener<Object, Object>) c -> {
+            if (Layerable.PUSH_KEY.equals(c.getKey()))
+                onObstaclesChanged.run();
+        });
         addLayer(overlay);
         typed.add(overlay);
         Motion.spawn(overlay.node());
         return overlay;
     }
 
-    public void applyMargins() {
-        AppSettings s = AppSettings.getInstance();
-        editor.setPadding(new Insets(
-                AppSettings.cmToPx(s.getMarginTop()),
-                AppSettings.cmToPx(s.getMarginRight()),
-                AppSettings.cmToPx(s.getMarginBottom()),
-                AppSettings.cmToPx(s.getMarginLeft())));
+    public Margins getMargins() {
+        return margins;
+    }
+
+    public void setMargins(Margins value) {
+        margins = value;
+        marginTexts.setMargins(value);
     }
 
     private void addLayer(Layerable overlay) {
@@ -184,6 +234,8 @@ public class Page {
         pane.getChildren().remove(overlay.node());
         if (layers.remove(overlay)) {
             applyLayers();
+            if (overlay.isPushingText())
+                onObstaclesChanged.run();
             fireLayersChanged();
         }
     }

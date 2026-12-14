@@ -16,6 +16,8 @@ import org.apache.pdfbox.util.Matrix;
 import org.fxmisc.richtext.CaretNode;
 import org.fxmisc.richtext.SelectionPath;
 
+import com.example.model.io.SafeFiles;
+
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -46,7 +48,7 @@ public final class PdfDocumentWriter {
             text = new PdfTextRenderer(fonts);
             for (Region page : pages)
                 renderPage(doc, page);
-            doc.save(target.toFile());
+            SafeFiles.write(target, file -> doc.save(file.toFile()));
         } finally {
             fonts = null;
             images = null;

@@ -44,7 +44,6 @@ jobs:
             --input target/ \
             --main-jar TypO.jar \
             --main-class com.example.Launcher \
-            --java-options "-Xmx256m" \
             --icon src/main/resources/com/example/logo.png \
             --dest output/
           cp packaging/linux/install.sh output/TypO/install.sh
@@ -63,7 +62,6 @@ jobs:
             --input target/ \
             --main-jar TypO.jar \
             --main-class com.example.Launcher \
-            --java-options "-Xmx256m" \
             --icon src/main/resources/com/example/logo.png \
             --linux-shortcut \
             --linux-app-category Office \
@@ -93,7 +91,6 @@ jobs:
             --input target/ `
             --main-jar TypO.jar `
             --main-class com.example.Launcher `
-            --java-options "-Xmx256m" `
             --dest output/
           Compress-Archive -Path output/TypO -DestinationPath TypO-windows.zip
 
@@ -117,7 +114,6 @@ jobs:
             --input target/ `
             --main-jar TypO.jar `
             --main-class com.example.Launcher `
-            --java-options "-Xmx256m" `
             --file-associations packaging/docx.properties `
             --win-menu `
             --win-menu-group TypO `
@@ -147,7 +143,6 @@ jobs:
             --input target/ \
             --main-jar TypO.jar \
             --main-class com.example.Launcher \
-            --java-options "-Xmx256m" \
             --file-associations packaging/docx.properties \
             --dest output/
           mv output/*.dmg TypO-mac.dmg
@@ -195,7 +190,6 @@ jobs:
             --main-jar TypO.jar \
             --main-class com.example.Launcher \
             --icon src/main/resources/com/example/logo.png \
-            --java-options "-Xmx256m" \
             --dest output/
 
       - name: Build pacman package (.pkg.tar.zst)

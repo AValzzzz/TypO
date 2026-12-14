@@ -6,6 +6,7 @@ import java.util.Base64;
 import java.util.List;
 
 import com.example.model.TextStyle;
+import com.example.view.TocView;
 import com.example.model.language.maths.MathSyntax.BigOp;
 import com.example.model.language.maths.MathSyntax.Expr;
 import com.example.model.language.maths.MathSyntax.Frac;
@@ -44,6 +45,10 @@ public class MathNodeFactory {
             return new Label("");
         if (obj.getType() == MathObject.Type.IMAGE)
             return image(obj.getRaw(), style);
+        if (obj.getType() == MathObject.Type.TOC)
+            return new TocView(obj, style == null ? TextStyle.DEFAULT : style);
+        if (!obj.getType().isMath())
+            return text(obj.getRaw(), mathStyle(style).withFontFamily(style == null ? null : style.fontFamily()));
         return render(MathSyntax.fromObject(obj), style);
     }
 
@@ -136,8 +141,9 @@ public class MathNodeFactory {
 
     private static TextStyle mathStyle(TextStyle style) {
         TextStyle s = style != null ? style : TextStyle.DEFAULT;
+        s = s.withTextColor(s.shownColor()).withFontSize(s.shownFontSize()).outsideCode();
         return s.withFontFamily(null).withUnderline(false).withHighlight(null).withLink(null)
-                .withBaselineShift(null).withCodeTheme(null);
+                .withBaselineShift(null);
     }
 
     private static double size(TextStyle s) {

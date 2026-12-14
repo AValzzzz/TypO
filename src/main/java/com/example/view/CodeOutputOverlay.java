@@ -17,7 +17,7 @@ import javafx.scene.layout.VBox;
 
 public class CodeOutputOverlay extends VBox {
     private static final String BUTTON_STYLE = "-fx-background-color: transparent; -fx-text-fill: #d4d4d4; "
-            + "-fx-cursor: hand; -fx-padding: 0 6 0 6;";
+            + "-fx-cursor: hand; -fx-padding: 0 6 0 6; -fx-border-color: transparent; -fx-effect: null;";
 
     private final Label title = new Label();
     private final Label status = new Label();
@@ -52,10 +52,10 @@ public class CodeOutputOverlay extends VBox {
         output.setEditable(false);
         output.setWrapText(true);
         output.setPrefRowCount(2);
-        output.setPromptText("(aucune sortie)");
         output.setStyle("-fx-control-inner-background: #1e1e1e; -fx-text-fill: #d4d4d4; "
                 + "-fx-font-family: 'Consolas', 'Monospaced'; -fx-font-size: 12px; "
-                + "-fx-background-insets: 0; -fx-focus-color: transparent; -fx-faint-focus-color: transparent;");
+                + "-fx-background-color: #1e1e1e; -fx-background-radius: 0; -fx-border-color: transparent; "
+                + "-fx-padding: 0; -fx-effect: null; -fx-background-insets: 0; -fx-focus-color: transparent; -fx-faint-focus-color: transparent;");
         getChildren().addAll(header, output);
 
         toggle.setOnAction(e -> setCollapsed(!collapsed));
@@ -86,6 +86,7 @@ public class CodeOutputOverlay extends VBox {
 
     public void begin(String language) {
         title.setText(language);
+        status.setText(I18n.t("code.running"));
         output.setPromptText(I18n.t("code.noOutput"));
         output.clear();
         output.setPrefRowCount(2);

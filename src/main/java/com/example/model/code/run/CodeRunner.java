@@ -13,10 +13,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+
+import com.example.model.i18n.I18n;
 
 public final class CodeRunner {
     public static final int TIMEOUT_SECONDS = 10;
@@ -40,12 +44,25 @@ public final class CodeRunner {
         private volatile Process process;
         private volatile boolean stopped;
 
+        private volatile Path folder;
+
         public void stop() {
             stopped = true;
             Process p = process;
             if (p != null)
                 kill(p);
         }
+    }
+
+    private static final Set<Execution> RUNNING = ConcurrentHashMap.newKeySet();
+
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            for (Execution e : RUNNING) {
+                e.stop();
+                deleteQuietly(e.folder);
+            }
+        }, "code-runner-exit"));
     }
 
     private static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT)
@@ -111,12 +128,14 @@ public final class CodeRunner {
         Result result;
         try {
             if (it == null) {
-                onOutput.accept("Langage non pris en charge.");
+                onOutput.accept(I18n.t("code.error.language"));
                 onDone.accept(new Result(Status.FAILED_TO_START, -1, false));
                 return;
             }
 
+            RUNNING.add(exec);
             dir = Files.createTempDirectory("typo-run-");
+            exec.folder = dir;
             Path file = dir.resolve(it.fileName());
             Files.writeString(file, code, StandardCharsets.UTF_8);
 
@@ -135,8 +154,7 @@ public final class CodeRunner {
 
             Process process = startFirst(candidates, args, dir, Map.of("PYTHONIOENCODING", "utf-8"));
             if (process == null) {
-                onOutput.accept("« " + it.name() + " » est introuvable. Installez-le et vérifiez qu'il est "
-                        + "dans le PATH.");
+                onOutput.accept(I18n.t("code.error.missing", it.name()));
                 onDone.accept(new Result(Status.FAILED_TO_START, -1, false));
                 return;
             }
@@ -149,10 +167,11 @@ public final class CodeRunner {
             Thread.currentThread().interrupt();
             result = new Result(Status.STOPPED, -1, false);
         } catch (IOException e) {
-            onOutput.accept("Impossible de préparer l'exécution : " + e.getMessage());
+            onOutput.accept(I18n.t("code.error.prepare", e.getMessage()));
             result = new Result(Status.FAILED_TO_START, -1, false);
         } finally {
             deleteQuietly(dir);
+            RUNNING.remove(exec);
         }
         onDone.accept(result);
     }
@@ -162,8 +181,7 @@ public final class CodeRunner {
         Process process = startFirst(it.compilers(), List.of(file.toString(), "-o", exe.toString(), "-lm"), dir,
                 Map.of());
         if (process == null) {
-            onOutput.accept("Aucun compilateur C trouvé (gcc, cc ou clang). Installez-en un et vérifiez "
-                    + "qu'il est dans le PATH.");
+            onOutput.accept(I18n.t("code.error.compiler"));
             return new Result(Status.FAILED_TO_START, -1, false);
         }
 

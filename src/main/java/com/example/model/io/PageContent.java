@@ -17,6 +17,7 @@ import com.example.model.TextStyle;
 import com.example.model.language.maths.MathObject;
 import com.example.model.language.shapes.ShapeType;
 import com.example.model.settings.AppSettings;
+import com.example.model.settings.HeaderFooter;
 import com.example.view.ArrowOverlay;
 import com.example.view.ImageOverlay;
 import com.example.view.Layerable;
@@ -27,7 +28,6 @@ import com.example.view.TextBoxOverlay;
 
 import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
-import javafx.scene.text.TextAlignment;
 
 public class PageContent {
     public final boolean landscape;
@@ -35,6 +35,9 @@ public class PageContent {
     public double marginTopCm = AppSettings.getInstance().getMarginTop();
     public double marginRightCm = AppSettings.getInstance().getMarginRight();
     public double marginBottomCm = AppSettings.getInstance().getMarginBottom();
+    public boolean continuation;
+    public boolean joinsPrevious;
+    public HeaderFooter.Content headerFooter = HeaderFooter.getInstance().get();
     public boolean showPageNumbers = AppSettings.getInstance().isShowPageNumbers();
 
     public final List<ParagraphContent> paragraphs = new ArrayList<>();
@@ -51,12 +54,18 @@ public class PageContent {
     public static PageContent capture(Page page) {
         boolean landscape = page.getPane().getWidth() > page.getPane().getHeight();
         PageContent content = new PageContent(landscape);
+        content.marginLeftCm = page.getMargins().left();
+        content.marginTopCm = page.getMargins().top();
+        content.marginRightCm = page.getMargins().right();
+        content.marginBottomCm = page.getMargins().bottom();
+        content.continuation = page.isContinuation();
+        content.joinsPrevious = page.joinsPrevious();
         RichTextArea editor = page.getEditor();
 
         for (Paragraph<ParagraphStyle, Either<String, MathObject>, TextStyle> paragraph : editor
                 .getParagraphs()) {
             ParagraphStyle ps = ParagraphStyle.orDefault(paragraph.getParagraphStyle());
-            ParagraphContent pc = new ParagraphContent(ps.codeBlock(), ps.alignment());
+            ParagraphContent pc = new ParagraphContent(ps.codeBlock(), ps.chosen());
             for (StyledSegment<Either<String, MathObject>, TextStyle> seg : paragraph.getStyledSegments()) {
                 TextStyle style = seg.getStyle();
                 seg.getSegment().unify(
@@ -97,8 +106,8 @@ public class PageContent {
                     editor.appendStyledText(run.text, run.style);
             }
             ParagraphStyle style = paragraph.codeBlock
-                    ? new ParagraphStyle(AppSettings.getInstance().codeThemeProperty().get(), TextAlignment.LEFT)
-                    : new ParagraphStyle(null, paragraph.alignment);
+                    ? paragraph.style.withCodeTheme(AppSettings.getInstance().codeThemeProperty().get())
+                    : paragraph.style;
             editor.setParagraphStyle(editor.getParagraphs().size() - 1, style);
             if (i < paragraphs.size() - 1)
                 editor.appendStyledText("\n", TextStyle.DEFAULT);
@@ -122,6 +131,7 @@ public class PageContent {
                 overlay.getFormat(), overlay.getBase64(), overlay.getImageRotation());
         fi.level = overlay.getLevel();
         fi.opacity = overlay.getImageOpacity();
+        fi.pushesText = overlay.isPushingText();
         return fi;
     }
 
@@ -149,6 +159,7 @@ public class PageContent {
                 t.getColumnWidths(), t.getRowHeights(),
                 t.getOffsetsX(), t.getOffsetsY(), t.getMerges(), t.encodeCells(), t.getCellFills());
         ft.level = t.getLevel();
+        ft.pushesText = t.isPushingText();
         return ft;
     }
 
@@ -182,16 +193,16 @@ public class PageContent {
 
     public static final class ParagraphContent {
         public final boolean codeBlock;
-        public TextAlignment alignment;
+        public final ParagraphStyle style;
         public final List<RunContent> runs = new ArrayList<>();
 
         public ParagraphContent(boolean codeBlock) {
-            this(codeBlock, TextAlignment.LEFT);
+            this(codeBlock, ParagraphStyle.DEFAULT);
         }
 
-        public ParagraphContent(boolean codeBlock, TextAlignment alignment) {
+        public ParagraphContent(boolean codeBlock, ParagraphStyle style) {
             this.codeBlock = codeBlock;
-            this.alignment = alignment != null ? alignment : TextAlignment.LEFT;
+            this.style = style;
         }
     }
 
@@ -226,6 +237,7 @@ public class PageContent {
         public final double rotation;
         public Integer level;
         public double opacity = 1.0;
+        public boolean pushesText;
 
         public FloatingImageContent(double x, double y, double width, double height, String format, String base64,
                 double rotation) {
@@ -246,13 +258,14 @@ public class PageContent {
         public FloatingImageContent translated(double dx, double dy) {
             FloatingImageContent c = new FloatingImageContent(x + dx, y + dy, width, height, format, base64, rotation);
             c.opacity = opacity;
+            c.pushesText = pushesText;
             return c;
         }
 
         @Override
         public String signature() {
             return PageContent.signature("image", x, y, width, height, rotation, opacity, base64.length(),
-                    base64.hashCode());
+                    base64.hashCode(), pushesText);
         }
 
         @Override
@@ -261,6 +274,7 @@ public class PageContent {
             ImageOverlay o = page.addImageOverlay(image, x, y, width, height, format, base64);
             o.setRotation(rotation);
             o.setImageOpacity(opacity);
+            o.setPushingText(pushesText);
             return o;
         }
     }
@@ -370,6 +384,7 @@ public class PageContent {
         public final String[][] cells;
         public final String[][] fills;
         public Integer level;
+        public boolean pushesText;
 
         public FloatingTableContent(double x, double y, double[] colWidths, double[] rowHeights,
                 double[][] offX, double[][] offY, int[][] merges, String[][] cells, String[][] fills) {
@@ -395,15 +410,17 @@ public class PageContent {
 
         @Override
         public FloatingTableContent translated(double dx, double dy) {
-            return new FloatingTableContent(x + dx, y + dy, colWidths, rowHeights, offX, offY, merges, cells,
-                    fills);
+            FloatingTableContent c = new FloatingTableContent(x + dx, y + dy, colWidths, rowHeights, offX, offY,
+                    merges, cells, fills);
+            c.pushesText = pushesText;
+            return c;
         }
 
         @Override
         public String signature() {
             return PageContent.signature("table", x, y, Arrays.toString(colWidths), Arrays.toString(rowHeights),
                     Arrays.deepToString(offX), Arrays.deepToString(offY), Arrays.deepToString(merges),
-                    Arrays.deepToString(cells), Arrays.deepToString(fills));
+                    Arrays.deepToString(cells), Arrays.deepToString(fills), pushesText);
         }
 
         @Override
@@ -412,6 +429,7 @@ public class PageContent {
                 return null;
             TableOverlay o = page.addTableOverlay(x, y, rowHeights.length, colWidths.length, cellSetup);
             o.load(colWidths, rowHeights, offX, offY, merges, cells, fills);
+            o.setPushingText(pushesText);
             return o;
         }
     }

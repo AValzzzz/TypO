@@ -8,6 +8,7 @@ public class ImageFormatMenu extends FormatMenu {
     public ImageFormatMenu(ImageOverlay image) {
         getItems().addAll(
                 percentRow(I18n.t("common.opacity"), percentSlider(image.getImageOpacity()), image::setImageOpacity),
+                pushItem(image),
                 new SeparatorMenuItem());
         getItems().addAll(layerItems(image));
     }

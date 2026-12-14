@@ -8,6 +8,7 @@ import com.example.model.io.ColorUtil;
 
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.CustomMenuItem;
@@ -59,6 +60,13 @@ abstract class FormatMenu extends ContextMenu {
         HBox box = new HBox(8, new Label(label), control);
         box.setAlignment(Pos.CENTER_LEFT);
         return new CustomMenuItem(box, false);
+    }
+
+    protected static MenuItem pushItem(Layerable layerable) {
+        CheckMenuItem item = new CheckMenuItem(I18n.t("layer.push"));
+        item.setSelected(layerable.isPushingText());
+        item.setOnAction(e -> layerable.setPushingText(item.isSelected()));
+        return item;
     }
 
     protected static List<MenuItem> layerItems(Layerable layerable) {

@@ -11,11 +11,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
 import org.w3c.dom.Element;
 
+import com.example.model.i18n.AppLanguage;
+import com.example.model.i18n.I18n;
 import com.example.view.FontCatalog;
 
 public final class DocxDocumentWriter {
@@ -46,7 +49,7 @@ public final class DocxDocumentWriter {
             <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">\
             <w:docDefaults><w:rPrDefault><w:rPr>\
             <w:rFonts w:ascii="%1$s" w:hAnsi="%1$s" w:eastAsia="%1$s" w:cs="%1$s"/>\
-            <w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="fr-FR"/>\
+            <w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="%2$s"/>\
             </w:rPr></w:rPrDefault>\
             <w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault>\
             </w:docDefaults>\
@@ -58,18 +61,31 @@ public final class DocxDocumentWriter {
             <w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style>\
             <w:style w:type="paragraph" w:styleId="Footer"><w:name w:val="footer"/><w:basedOn w:val="Normal"/>\
             <w:pPr><w:jc w:val="center"/></w:pPr><w:rPr><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:style>\
+            <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>\
+            <w:next w:val="Normal"/><w:uiPriority w:val="9"/><w:qFormat/><w:pPr><w:keepNext/>\
+            <w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr>\
+            <w:rPr><w:b/><w:sz w:val="48"/><w:szCs w:val="48"/></w:rPr></w:style>\
+            <w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/>\
+            <w:next w:val="Normal"/><w:uiPriority w:val="9"/><w:qFormat/><w:pPr><w:keepNext/>\
+            <w:spacing w:before="200" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr>\
+            <w:rPr><w:b/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr></w:style>\
+            <w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/>\
+            <w:next w:val="Normal"/><w:uiPriority w:val="9"/><w:qFormat/><w:pPr><w:keepNext/>\
+            <w:spacing w:before="160" w:after="80"/><w:outlineLvl w:val="2"/></w:pPr>\
+            <w:rPr><w:b/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:style>\
+            <w:style w:type="paragraph" w:styleId="TOC1"><w:name w:val="toc 1"/><w:basedOn w:val="Normal"/>\
+            <w:next w:val="Normal"/><w:uiPriority w:val="39"/><w:pPr><w:spacing w:after="60"/>\
+            <w:ind w:left="0"/></w:pPr></w:style>\
+            <w:style w:type="paragraph" w:styleId="TOC2"><w:name w:val="toc 2"/><w:basedOn w:val="Normal"/>\
+            <w:next w:val="Normal"/><w:uiPriority w:val="39"/><w:pPr><w:spacing w:after="60"/>\
+            <w:ind w:left="360"/></w:pPr></w:style>\
+            <w:style w:type="paragraph" w:styleId="TOC3"><w:name w:val="toc 3"/><w:basedOn w:val="Normal"/>\
+            <w:next w:val="Normal"/><w:uiPriority w:val="39"/><w:pPr><w:spacing w:after="60"/>\
+            <w:ind w:left="720"/></w:pPr></w:style>\
             <w:style w:type="paragraph" w:customStyle="1" w:styleId="TypOCode"><w:name w:val="TypO Code"/>\
             <w:basedOn w:val="Normal"/><w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/></w:pPr>\
             <w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/></w:rPr></w:style>\
             </w:styles>""";
-
-    private static final String FOOTER = """
-            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-            <w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" \
-            xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">\
-            <w:p><w:pPr><w:pStyle w:val="Footer"/><w:jc w:val="center"/></w:pPr>\
-            <w:fldSimple w:instr=" PAGE "><w:r><w:rPr><w:sz w:val="20"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>\
-            </w:p></w:ftr>""";
 
     public void write(List<PageContent> pages, Path target) throws IOException {
         WordXmlWriter w = new WordXmlWriter();
@@ -81,15 +97,20 @@ public final class DocxDocumentWriter {
             put(zip, "_rels/.rels", ROOT_RELS);
             put(zip, "word/document.xml", document);
             put(zip, "word/_rels/document.xml.rels", documentRels(w));
-            put(zip, "word/styles.xml", STYLES.formatted(Ooxml.esc(FontCatalog.defaultFamily())));
-            put(zip, "word/footer1.xml", FOOTER);
+            put(zip, "word/styles.xml", STYLES.formatted(Ooxml.esc(FontCatalog.defaultFamily()),
+                    I18n.active() == AppLanguage.FR ? "fr-FR" : "en-US"));
+            put(zip, "word/numbering.xml", w.numberingXml());
+            for (Map.Entry<String, String> part : w.marginParts().entrySet()) {
+                put(zip, "word/" + part.getKey() + ".xml", part.getValue());
+                put(zip, "word/_rels/" + part.getKey() + ".xml.rels", relationships(w.marginRelationships(part.getKey())));
+            }
             for (Map.Entry<String, byte[]> m : w.media().entrySet())
                 put(zip, m.getKey(), m.getValue());
             put(zip, "customXml/item1.xml", w.sidecar().toXml());
             put(zip, "customXml/_rels/item1.xml.rels", ITEM_RELS);
             put(zip, "customXml/itemProps1.xml", ITEM_PROPS);
         }
-        Files.write(target, bytes.toByteArray());
+        SafeFiles.write(target, file -> Files.write(file, bytes.toByteArray()));
     }
 
     private static String contentTypes(WordXmlWriter w) {
@@ -108,20 +129,31 @@ public final class DocxDocumentWriter {
         }
         sb.append("<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>");
         sb.append("<Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>");
-        sb.append("<Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/>");
+        sb.append("<Override PartName=\"/word/numbering.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml\"/>");
+        for (String part : w.marginParts().keySet())
+            sb.append("<Override PartName=\"/word/").append(part)
+                    .append(".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.")
+                    .append(part.startsWith("header") ? "header" : "footer").append("+xml\"/>");
         sb.append("<Override PartName=\"/customXml/itemProps1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.customXmlProperties+xml\"/>");
         return sb.append("</Types>").toString();
     }
 
     private static String documentRels(WordXmlWriter w) {
+        StringBuilder margins = new StringBuilder();
+        for (String part : w.marginParts().keySet())
+            margins.append("<Relationship Id=\"").append(WordXmlWriter.marginRel(part)).append("\" Type=\"").append(REL_NS)
+                    .append(part.startsWith("header") ? "/header" : "/footer").append("\" Target=\"").append(part)
+                    .append(".xml\"/>");
+        return relationships("<Relationship Id=\"rId1\" Type=\"" + REL_NS + "/styles\" Target=\"styles.xml\"/>"
+                + "<Relationship Id=\"rId3\" Type=\"" + REL_NS + "/customXml\" Target=\"../customXml/item1.xml\"/>"
+                + "<Relationship Id=\"rId4\" Type=\"" + REL_NS + "/numbering\" Target=\"numbering.xml\"/>" + margins
+                + w.relationshipsXml());
+    }
+
+    private static String relationships(String all) {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
-                + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
-                + "<Relationship Id=\"rId1\" Type=\"" + REL_NS + "/styles\" Target=\"styles.xml\"/>"
-                + "<Relationship Id=\"" + WordXmlWriter.FOOTER_REL + "\" Type=\"" + REL_NS
-                + "/footer\" Target=\"footer1.xml\"/>"
-                + "<Relationship Id=\"rId3\" Type=\"" + REL_NS
-                + "/customXml\" Target=\"../customXml/item1.xml\"/>"
-                + w.relationshipsXml() + "</Relationships>";
+                + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" + all
+                + "</Relationships>";
     }
 
     private static void put(ZipOutputStream zip, String name, String content) throws IOException {
@@ -132,6 +164,12 @@ public final class DocxDocumentWriter {
         zip.putNextEntry(new ZipEntry(name));
         zip.write(content);
         zip.closeEntry();
+    }
+
+    private List<String> losses = List.of();
+
+    public List<String> losses() {
+        return losses;
     }
 
     public List<PageContent> read(Path source) throws IOException {
@@ -146,13 +184,18 @@ public final class DocxDocumentWriter {
                     parts.put(e.getName(), in.readAllBytes());
                 }
             }
+        } catch (ZipException e) {
+            throw new IOException(I18n.t("file.error.word", e.getMessage()), e);
         }
         try {
-            return new WordXmlReader(parts, mainPart(parts)).read();
+            String docPath = mainPart(parts);
+            List<PageContent> pages = new WordXmlReader(parts, docPath).read();
+            losses = WordLosses.of(parts, docPath, DocxSidecar.isIn(parts));
+            return pages;
         } catch (IOException e) {
             throw e;
         } catch (Exception e) {
-            throw new IOException("Document Word invalide : " + e.getMessage(), e);
+            throw new IOException(I18n.t("file.error.word", e.getMessage()), e);
         }
     }
 

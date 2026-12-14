@@ -33,6 +33,11 @@ final class WordPackage {
         return parts.get(docPath);
     }
 
+    String relatedPath(String rid) {
+        String[] r = rels.get(rid);
+        return r == null ? null : resolve(r[0]);
+    }
+
     byte[] related(String rid) {
         String[] r = rels.get(rid);
         return r == null ? null : parts.get(resolve(r[0]));

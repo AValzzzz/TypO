@@ -12,8 +12,8 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.ListChangeListener;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.ContextMenu;
-import javafx.scene.transform.Scale;
 import javafx.stage.Window;
 import javafx.util.Duration;
 
@@ -231,20 +231,17 @@ public final class Motion {
     private static void popMenu(ContextMenu menu) {
         if (reduced || menu.getScene() == null)
             return;
-        Node root = menu.getScene().getRoot();
-        Scale s = new Scale(0.94, 0.94, 0, 0);
-        root.getTransforms().add(s);
-        root.setOpacity(0);
-        Timeline t = new Timeline(
-                new KeyFrame(Duration.millis(140), new KeyValue(root.opacityProperty(), 1, EASE_OUT)),
-                new KeyFrame(Duration.millis(260),
-                        new KeyValue(s.xProperty(), 1, SPRING_SOFT),
-                        new KeyValue(s.yProperty(), 1, SPRING_SOFT)));
-        t.setOnFinished(e -> {
-            root.getTransforms().remove(s);
-            root.setOpacity(1);
-        });
-        t.play();
+        Node panel = menu.getScene().getRoot().lookup(".context-menu .context-menu");
+        if (!(panel instanceof Parent p))
+            return;
+        for (Node content : p.getChildrenUnmodifiable()) {
+            content.setOpacity(0);
+            content.setTranslateY(-6);
+            new Timeline(
+                    new KeyFrame(Duration.millis(140), new KeyValue(content.opacityProperty(), 1, EASE_OUT)),
+                    new KeyFrame(Duration.millis(260), new KeyValue(content.translateYProperty(), 0, EASE_OUT)))
+                    .play();
+        }
     }
 
     public static void interactive(Node node) {

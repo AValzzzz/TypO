@@ -9,10 +9,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 import com.example.model.Page;
+import com.example.model.actions.PasteImage;
 import com.example.model.io.PageContent.FloatingContent;
 import com.example.model.io.PageContent.FloatingImageContent;
 import com.example.model.io.PageContent.FloatingTextBoxContent;
@@ -66,6 +68,7 @@ final class FloatingShortcuts {
 
     private final List<Page> pages;
     private final Consumer<RichTextArea> cellSetup;
+    private final Runnable undoText, redoText;
     private final Map<Page, State> baseline = new HashMap<>();
     private final Deque<Entry> undo = new ArrayDeque<>();
     private final Deque<Entry> redo = new ArrayDeque<>();
@@ -78,7 +81,9 @@ final class FloatingShortcuts {
     private String copyToken;
     private int pasteCount;
 
-    FloatingShortcuts(List<Page> pages, Consumer<RichTextArea> cellSetup) {
+    FloatingShortcuts(List<Page> pages, Consumer<RichTextArea> cellSetup, Runnable undoText, Runnable redoText) {
+        this.undoText = undoText;
+        this.redoText = redoText;
         this.pages = pages;
         this.cellSetup = cellSetup;
     }
@@ -106,6 +111,16 @@ final class FloatingShortcuts {
             if (!restoring)
                 lastTextEdit = System.nanoTime();
         });
+    }
+
+    void edit(Runnable change) {
+        begin();
+        change.run();
+        changed();
+    }
+
+    void textEdited() {
+        lastTextEdit = System.nanoTime();
     }
 
     void reset() {
@@ -283,11 +298,9 @@ final class FloatingShortcuts {
         boolean inText = textOwner(focus);
 
         if (UNDO.match(e)) {
-            if ((!inText || newerThanText(undo)) && undo())
-                e.consume();
+            travel(e, inText, undo, this::undo, undoText);
         } else if (REDO.match(e) || REDO_ALT.match(e)) {
-            if ((!inText || newerThanText(redo)) && redo())
-                e.consume();
+            travel(e, inText, redo, this::redo, redoText);
         } else if (COPY.match(e)) {
             Layerable layer = inText ? null : Nodes.ancestor(focus, Layerable.class);
             if (layer != null) {
@@ -298,7 +311,20 @@ final class FloatingShortcuts {
             if (canPaste() && !pages.isEmpty()) {
                 paste(pageOf(focus));
                 e.consume();
+            } else if (!pages.isEmpty() && Nodes.ancestor(focus, TextInputControl.class) == null
+                    && PasteImage.isPossible()) {
+                new PasteImage(pageOf(focus), scene.getWindow()).execute();
+                e.consume();
             }
+        }
+    }
+
+    private void travel(KeyEvent e, boolean inText, Deque<Entry> stack, BooleanSupplier objects, Runnable text) {
+        if ((!inText || newerThanText(stack)) && objects.getAsBoolean()) {
+            e.consume();
+        } else if (!inText) {
+            text.run();
+            e.consume();
         }
     }
 

@@ -1,10 +1,12 @@
 package com.example.model.io;
 
 import java.nio.file.Path;
+import java.util.List;
 
 public class DocumentSession {
     private Path currentFile;
-    private String savedSnapshot;
+    private DocumentState saved;
+    private List<String> losses = List.of();
 
     public Path getCurrentFile() {
         return currentFile;
@@ -12,13 +14,22 @@ public class DocumentSession {
 
     public void setCurrentFile(Path currentFile) {
         this.currentFile = currentFile;
+        this.losses = List.of();
     }
 
-    public void markSaved(String snapshot) {
-        this.savedSnapshot = snapshot;
+    public List<String> getLosses() {
+        return losses;
     }
 
-    public boolean isModified(String snapshot) {
-        return !snapshot.equals(savedSnapshot);
+    public void setLosses(List<String> losses) {
+        this.losses = losses;
+    }
+
+    public void markSaved(DocumentState state) {
+        this.saved = state;
+    }
+
+    public boolean isModified(DocumentState state) {
+        return !state.same(saved);
     }
 }

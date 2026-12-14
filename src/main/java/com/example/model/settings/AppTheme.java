@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
+import com.example.model.i18n.I18n;
 import com.example.model.io.ColorUtil;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -31,21 +32,21 @@ public final class AppTheme {
         try {
             JsonElement el = JsonParser.parseString(json);
             if (!el.isJsonObject())
-                throw new IllegalArgumentException("a theme must be a JSON object");
+                throw new IllegalArgumentException(I18n.t("theme.error.object"));
             root = el.getAsJsonObject();
         } catch (JsonParseException e) {
-            throw new IllegalArgumentException("invalid JSON: " + e.getMessage(), e);
+            throw new IllegalArgumentException(I18n.t("theme.error.json", e.getMessage()), e);
         }
 
         String name = root.has("name") ? root.get("name").getAsString().trim() : "";
         if (name.isEmpty())
-            throw new IllegalArgumentException("missing \"name\"");
+            throw new IllegalArgumentException(I18n.t("theme.error.missing", "name"));
 
         Map<String, Color> c = new HashMap<>();
         for (String key : REQUIRED) {
             Color color = read(root, key);
             if (color == null)
-                throw new IllegalArgumentException("missing color \"" + key + "\"");
+                throw new IllegalArgumentException(I18n.t("theme.error.missing", key));
             c.put(key, color);
         }
         for (String key : OPTIONAL) {
@@ -64,7 +65,7 @@ public final class AppTheme {
         try {
             return Color.web(value);
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("\"" + key + "\" is not a color: " + value, e);
+            throw new IllegalArgumentException(I18n.t("theme.error.color", key, value), e);
         }
     }
 

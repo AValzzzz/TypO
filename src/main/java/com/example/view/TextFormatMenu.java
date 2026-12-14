@@ -1,14 +1,18 @@
 package com.example.view;
 
+import java.text.NumberFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntConsumer;
 import java.util.function.UnaryOperator;
 
 import com.example.model.ParagraphStyle;
+import com.example.model.ParagraphStyle.ListKind;
 import com.example.model.TextStyle;
 import com.example.model.i18n.I18n;
 
@@ -34,19 +38,28 @@ import javafx.scene.text.Font;
 import javafx.scene.text.TextAlignment;
 
 public class TextFormatMenu extends ContextMenu {
+    private static final double[] LINE_SPACINGS = { 1, 1.15, 1.5, 2 };
+    private static final double[] SPACES_AFTER = { 0, 6, 12 };
     private static final int[] SIZES = { 8, 10, 12, 14, 18, 24, 36, 48, 72 };
 
+    private ContextMenu host = this;
     private final RichTextArea editor;
     private final Consumer<UnaryOperator<TextStyle>> onChange;
-    private final Consumer<TextAlignment> onAlign;
+    private final Consumer<UnaryOperator<ParagraphStyle>> onParagraphs;
+    private final IntConsumer onHeading;
 
     public TextFormatMenu(RichTextArea editor, Consumer<UnaryOperator<TextStyle>> onChange,
-            Consumer<TextAlignment> onAlign) {
+            Consumer<UnaryOperator<ParagraphStyle>> onParagraphs, IntConsumer onHeading) {
         this.editor = editor;
         this.onChange = onChange;
-        this.onAlign = onAlign;
+        this.onParagraphs = onParagraphs;
+        this.onHeading = onHeading;
 
+        if (onHeading != null)
+            getItems().add(headingMenu());
         getItems().addAll(
+                listMenu(),
+                new SeparatorMenuItem(),
                 fontItem(),
                 sizeMenu(),
                 colorItem(),
@@ -60,7 +73,27 @@ public class TextFormatMenu extends ContextMenu {
                 highlightToggle(),
                 highlightColorItem(),
                 new SeparatorMenuItem(),
-                alignmentMenu());
+                alignmentMenu(),
+                spacingMenu());
+    }
+
+    public static Menu submenu(ContextMenu host, RichTextArea editor, Consumer<UnaryOperator<TextStyle>> onChange,
+            Consumer<UnaryOperator<ParagraphStyle>> onParagraphs, IntConsumer onHeading) {
+        TextFormatMenu format = new TextFormatMenu(editor, onChange, onParagraphs, onHeading);
+        format.host = host;
+        Menu menu = new Menu(I18n.t("fmt.menu"));
+        List<MenuItem> items = List.copyOf(format.getItems());
+        format.getItems().clear();
+        menu.getItems().addAll(items);
+        return menu;
+    }
+
+    public static Menu submenu(ContextMenu host, RichTextArea editor) {
+        return submenu(host, editor, editor::updateSelectionStyle, editor::updateSelectionParagraphStyle, null);
+    }
+
+    public static TextFormatMenu ofObject(RichTextArea editor) {
+        return new TextFormatMenu(editor, editor::updateSelectionStyle, editor::updateSelectionParagraphStyle, null);
     }
 
     private Menu sizeMenu() {
@@ -86,7 +119,7 @@ public class TextFormatMenu extends ContextMenu {
                     throw new NumberFormatException();
                 }
                 onChange.accept(s -> s.withFontSize(size));
-                hide();
+                host.hide();
             } catch (NumberFormatException ex) {
                 field.setStyle("-fx-border-color: red");
             }
@@ -104,23 +137,18 @@ public class TextFormatMenu extends ContextMenu {
         picker.setOnAction(e -> {
             Color color = picker.getValue();
             onChange.accept(s -> s.withTextColor(color));
-            hide();
+            host.hide();
         });
 
-        keepMenuOpenWhilePickerActive(picker);
-
-        HBox row = new HBox(8, new Label(I18n.t("fmt.color")), picker);
-        row.setAlignment(Pos.CENTER_LEFT);
-
-        return new CustomMenuItem(row, false);
+        return colorRow(I18n.t("fmt.color"), picker);
     }
 
     private void keepMenuOpenWhilePickerActive(ColorPicker picker) {
         picker.showingProperty().addListener((obs, wasShowing, isShowing) -> {
             if (isShowing) {
-                setAutoHide(false);
+                host.setAutoHide(false);
             } else {
-                setAutoHide(true);
+                host.setAutoHide(true);
             }
         });
     }
@@ -150,7 +178,7 @@ public class TextFormatMenu extends ContextMenu {
         picker.setOnAction(e -> {
             Color color = picker.getValue();
             onChange.accept(s -> s.withUnderline(true).withUnderlineColor(color));
-            hide();
+            host.hide();
         });
         return colorRow(I18n.t("fmt.underlineColor"), picker);
     }
@@ -169,15 +197,94 @@ public class TextFormatMenu extends ContextMenu {
         picker.setOnAction(e -> {
             Color color = picker.getValue();
             onChange.accept(s -> s.withHighlight(color));
-            hide();
+            host.hide();
         });
         return colorRow(I18n.t("fmt.highlightColor"), picker);
     }
 
     private MenuItem colorRow(String label, ColorPicker picker) {
+        keepMenuOpenWhilePickerActive(picker);
         HBox row = new HBox(8, new Label(label), picker);
         row.setAlignment(Pos.CENTER_LEFT);
         return new CustomMenuItem(row, false);
+    }
+
+    private Menu headingMenu() {
+        Menu menu = new Menu(I18n.t("fmt.heading"));
+        Integer current = editor.commonParagraphValue(ParagraphStyle::heading).orElse(-1);
+        ToggleGroup group = new ToggleGroup();
+        for (int h = 1; h <= 3; h++)
+            menu.getItems().add(choice(I18n.t("fmt.heading" + h), current, h, group, onHeading::accept));
+        menu.getItems().add(choice(I18n.t("fmt.heading0"), current, 0, group, onHeading::accept));
+        return menu;
+    }
+
+    private Menu listMenu() {
+        Menu menu = new Menu(I18n.t("fmt.list"));
+        Optional<Optional<ListKind>> common = editor.commonParagraphValue(s -> Optional.ofNullable(s.list()));
+        Object current = common.isEmpty() ? "mixed" : common.get().orElse(null);
+        ToggleGroup group = new ToggleGroup();
+        menu.getItems().addAll(
+                choice(I18n.t("fmt.listBullets"), current, ListKind.BULLET, group, k -> setList((ListKind) k)),
+                choice(I18n.t("fmt.listNumbers"), current, ListKind.NUMBER, group, k -> setList((ListKind) k)),
+                choice(I18n.t("fmt.listNone"), current, null, group, k -> setList(null)),
+                new SeparatorMenuItem(),
+                action(I18n.t("fmt.listDeeper"), () -> onParagraphs.accept(s -> s.shifted(1))),
+                action(I18n.t("fmt.listHigher"), () -> onParagraphs.accept(s -> s.shifted(-1))));
+        if (current == ListKind.NUMBER) {
+            List<ParagraphStyle> selected = editor.selectedParagraphStyles();
+            CheckMenuItem resume = new CheckMenuItem(I18n.t("fmt.listContinue"));
+            resume.setSelected(selected.get(0).start() == ParagraphStyle.CONTINUE);
+            resume.setOnAction(e -> {
+                boolean[] first = { true };
+                onParagraphs.accept(s -> {
+                    ParagraphStyle changed = first[0]
+                            ? s.withStart(resume.isSelected() ? ParagraphStyle.CONTINUE : 0) : s;
+                    first[0] = false;
+                    return changed;
+                });
+            });
+            menu.getItems().add(resume);
+        }
+        return menu;
+    }
+
+    private void setList(ListKind kind) {
+        onParagraphs.accept(s -> s.withList(kind, s.level(), 0));
+    }
+
+    private Menu spacingMenu() {
+        Menu menu = new Menu(I18n.t("fmt.spacing"));
+        Double lines = editor.commonParagraphValue(ParagraphStyle::lineSpacing).orElse(-1.0);
+        ToggleGroup lineGroup = new ToggleGroup();
+        for (double v : LINE_SPACINGS)
+            menu.getItems().add(choice(I18n.t("fmt.lines", NumberFormat.getInstance().format(v)), lines, v, lineGroup,
+                    x -> onParagraphs.accept(s -> s.withLineSpacing(x))));
+        menu.getItems().add(new SeparatorMenuItem());
+        Double after = editor.commonParagraphValue(ParagraphStyle::spaceAfter).orElse(-1.0);
+        ToggleGroup afterGroup = new ToggleGroup();
+        for (int i = 0; i < SPACES_AFTER.length; i++)
+            menu.getItems().add(choice(I18n.t("fmt.after" + i), after, SPACES_AFTER[i], afterGroup,
+                    x -> onParagraphs.accept(s -> s.withSpaceAfter(x))));
+        menu.getItems().addAll(new SeparatorMenuItem(),
+                action(I18n.t("fmt.indentMore"), () -> onParagraphs.accept(s -> s.shifted(1))),
+                action(I18n.t("fmt.indentLess"), () -> onParagraphs.accept(s -> s.shifted(-1))));
+        return menu;
+    }
+
+    private static MenuItem action(String label, Runnable action) {
+        MenuItem item = new MenuItem(label);
+        item.setOnAction(e -> action.run());
+        return item;
+    }
+
+    private static <T> RadioMenuItem choice(String label, Object current, T value, ToggleGroup group,
+            Consumer<T> onChoose) {
+        RadioMenuItem item = new RadioMenuItem(label);
+        item.setToggleGroup(group);
+        item.setSelected(Objects.equals(current, value));
+        item.setOnAction(e -> onChoose.accept(value));
+        return item;
     }
 
     private Menu alignmentMenu() {
@@ -201,7 +308,7 @@ public class TextFormatMenu extends ContextMenu {
         RadioMenuItem item = new RadioMenuItem(label);
         item.setToggleGroup(group);
         item.setSelected(value == current);
-        item.setOnAction(e -> onAlign.accept(value));
+        item.setOnAction(e -> onParagraphs.accept(s -> s.withAlignment(value)));
         return item;
     }
 
@@ -275,7 +382,7 @@ public class TextFormatMenu extends ContextMenu {
             applyFont(match);
         });
 
-        combo.showingProperty().addListener((obs, was, is) -> setAutoHide(!is));
+        combo.showingProperty().addListener((obs, was, is) -> host.setAutoHide(!is));
 
         HBox row = new HBox(8, new Label(I18n.t("fmt.font")), combo);
         row.setAlignment(Pos.CENTER_LEFT);
@@ -284,6 +391,6 @@ public class TextFormatMenu extends ContextMenu {
 
     private void applyFont(String family) {
         onChange.accept(s -> s.codeBlock() ? s : s.withFontFamily(family));
-        hide();
+        host.hide();
     }
 }

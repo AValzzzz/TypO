@@ -67,8 +67,10 @@ public class LinkHandler {
             return;
         updating = true;
         try {
-            for (int i = 0; i < editor.getParagraphs().size(); i++)
-                rescanParagraph(i);
+            editor.derive(() -> {
+                for (int i = 0; i < editor.getParagraphs().size(); i++)
+                    rescanParagraph(i);
+            });
         } finally {
             updating = false;
         }

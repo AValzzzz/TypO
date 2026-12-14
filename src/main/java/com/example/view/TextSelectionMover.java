@@ -47,6 +47,7 @@ public class TextSelectionMover {
         handle.setStyle("-fx-background-color: #3399ff; -fx-border-color: white; -fx-border-width: 1;");
         handle.setCursor(Cursor.MOVE);
         handle.setManaged(false);
+        handle.getProperties().put("noExport", Boolean.TRUE);
         handle.setVisible(false);
         pane.getChildren().add(handle);
 
@@ -88,7 +89,7 @@ public class TextSelectionMover {
 
     private void updateHandle() {
         IndexRange sel = editor.getSelection();
-        if (sel.getLength() == 0) {
+        if (sel.getLength() == 0 || editor.isSpanning()) {
             handle.setVisible(false);
             return;
         }
@@ -166,11 +167,16 @@ public class TextSelectionMover {
 
         TextBoxOverlay box = page.addTextBoxOverlay(x, y, width, cellSetup);
         box.getEditor().replace(0, 0, doc);
+        box.getEditor().applyStyle(0, box.getEditor().getLength(), TextStyle::outsideCode);
+        for (int i = 0; i < box.getEditor().getParagraphs().size(); i++)
+            box.getEditor().setParagraphCodeTheme(i, null);
 
         StringBuilder blank = new StringBuilder(original.length());
         for (int i = 0; i < original.length(); i++)
             blank.append(original.charAt(i) == '\n' ? '\n' : ' ');
         editor.replaceText(r[0], r[1], blank.toString());
+        editor.applyStyle(r[0], r[1], s -> s.withUnderline(false).withStrikethrough(false).withHighlight(null)
+                .withLink(null));
         editor.deselect();
         handle.setVisible(false);
 

@@ -8,6 +8,7 @@ import javafx.scene.control.ScrollBar;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.input.ZoomEvent;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 
 public final class SmoothViewport {
@@ -19,10 +20,12 @@ public final class SmoothViewport {
     private static final double TAU = 0.08;
 
     private final StackPane viewport;
-    private final Node content;
+    private final Region content;
     private final ScrollBar hBar, vBar;
 
     private double targetScale = 1, targetX, targetY;
+    private double knownContentHeight, knownViewHeight, knownMaxY;
+    private Region toolbar;
     private boolean updatingBars;
     private boolean running;
     private long last;
@@ -34,7 +37,7 @@ public final class SmoothViewport {
         }
     };
 
-    public SmoothViewport(StackPane viewport, Node content, ScrollBar hBar, ScrollBar vBar) {
+    public SmoothViewport(StackPane viewport, Region content, ScrollBar hBar, ScrollBar vBar) {
         this.viewport = viewport;
         this.content = content;
         this.hBar = hBar;
@@ -70,6 +73,11 @@ public final class SmoothViewport {
         viewport.widthProperty().addListener((obs, o, n) -> refresh());
         viewport.heightProperty().addListener((obs, o, n) -> refresh());
 
+        content.needsLayoutProperty().addListener((obs, was, needed) -> {
+            if (!needed && content.prefHeight(-1) != knownContentHeight)
+                refresh();
+        });
+
         viewport.sceneProperty().addListener((obs, old, scene) -> {
             if (scene != null)
                 scene.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
@@ -86,7 +94,9 @@ public final class SmoothViewport {
             case EQUALS, PLUS, ADD -> zoomAtCenter(1.2);
             case MINUS, SUBTRACT -> zoomAtCenter(1 / 1.2);
             default -> {
-                return;
+                if (!e.getText().equals("0") && !e.getText().equals("à"))
+                    return;
+                resetZoom();
             }
         }
         e.consume();
@@ -140,12 +150,40 @@ public final class SmoothViewport {
             targetX = content.getTranslateX();
             targetY = content.getTranslateY();
         }
+        boolean atTop = targetY >= knownMaxY - 1;
+        keepTop();
+        knownMaxY = maxY(content.prefHeight(-1) * targetScale);
+        if (atTop)
+            targetY = knownMaxY;
         clampTargets();
         if (!running) {
             content.setTranslateX(targetX);
             content.setTranslateY(targetY);
         }
         updateBars();
+    }
+
+    private void keepTop() {
+        double contentHeight = content.prefHeight(-1), viewHeight = viewport.getHeight();
+        double shift = ((contentHeight - knownContentHeight) * targetScale - (viewHeight - knownViewHeight)) / 2;
+        knownContentHeight = contentHeight;
+        knownViewHeight = viewHeight;
+        if (shift == 0)
+            return;
+        targetY += shift;
+        if (running)
+            content.setTranslateY(content.getTranslateY() + shift);
+    }
+
+    public void showTop() {
+        refresh();
+        jumpTo(0, maxY(content.prefHeight(-1) * targetScale));
+    }
+
+    public void reveal(Node page) {
+        refresh();
+        double offset = page.getLayoutY() - content.getChildrenUnmodifiable().get(0).getLayoutY();
+        scrollTo(targetX, maxY(content.prefHeight(-1) * targetScale) - offset * targetScale);
     }
 
     private void jumpTo(double x, double y) {
@@ -217,32 +255,55 @@ public final class SmoothViewport {
         double sw = content.prefWidth(-1) * targetScale;
         double sh = content.prefHeight(-1) * targetScale;
         targetX = clamp(targetX, maxTranslate(sw, viewport.getWidth()));
-        targetY = clamp(targetY, maxTranslate(sh, viewport.getHeight()));
+        targetY = Math.max(minY(sh), Math.min(maxY(sh), targetY));
     }
 
     private void updateBars() {
         double vw = viewport.getWidth(), vh = viewport.getHeight();
         double sw = content.prefWidth(-1) * content.getScaleX();
         double sh = content.prefHeight(-1) * content.getScaleY();
-        double maxX = maxTranslate(sw, vw), maxY = maxTranslate(sh, vh);
+        double maxX = maxTranslate(sw, vw);
 
         updatingBars = true;
         try {
-            configure(hBar, maxX, vw, sw, content.getTranslateX());
-            configure(vBar, maxY, vh, sh, content.getTranslateY());
+            configure(hBar, -maxX, maxX, vw, sw, content.getTranslateX());
+            configure(vBar, minY(sh), maxY(sh), vh, sh, content.getTranslateY());
         } finally {
             updatingBars = false;
         }
     }
 
-    private static void configure(ScrollBar bar, double max, double viewportSize, double scaled, double translate) {
+    private static void configure(ScrollBar bar, double min, double max, double viewportSize, double scaled,
+            double translate) {
+        double range = max - min;
         bar.setMin(-max);
-        bar.setMax(max);
-        bar.setVisibleAmount(max > 0
-                ? Math.min(2 * max, viewportSize * (2 * max) / Math.max(scaled, 1))
-                : 2 * max);
+        bar.setMax(-min);
+        bar.setVisibleAmount(Math.min(range, viewportSize * range / Math.max(scaled, 1)));
         bar.setValue(-translate);
-        bar.setDisable(max <= 0);
+        bar.setVisible(range > 0);
+    }
+
+    private double maxY(double scaled) {
+        return (scaled - viewport.getHeight()) / 2 + topMargin();
+    }
+
+    private double topMargin() {
+        if (toolbar == null || content.getChildrenUnmodifiable().isEmpty())
+            return PAN_MARGIN;
+        double firstPage = content.getChildrenUnmodifiable().get(0).prefWidth(-1);
+        double left = (viewport.getWidth() - firstPage * targetScale) / 2;
+        return left > toolbar.getLayoutX() + toolbar.getWidth() + 5 ? PAN_MARGIN
+                : toolbar.getLayoutY() + toolbar.getHeight() + 14;
+    }
+
+    public void setToolbar(Region bar) {
+        toolbar = bar;
+        bar.widthProperty().addListener((obs, o, n) -> refresh());
+        bar.heightProperty().addListener((obs, o, n) -> refresh());
+    }
+
+    private double minY(double scaled) {
+        return Math.min(maxY(scaled), -(scaled - viewport.getHeight()) / 2 - PAN_MARGIN);
     }
 
     private static double maxTranslate(double scaled, double viewportSize) {

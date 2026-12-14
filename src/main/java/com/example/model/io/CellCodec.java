@@ -10,6 +10,7 @@ import org.fxmisc.richtext.model.StyledSegment;
 import org.reactfx.util.Either;
 
 import com.example.model.ParagraphStyle;
+import com.example.model.ParagraphStyle.ListKind;
 import com.example.model.TextStyle;
 import com.example.model.io.PageContent.ParagraphContent;
 import com.example.model.io.PageContent.RunContent;
@@ -32,7 +33,7 @@ public final class CellCodec {
             if (!firstParagraph)
                 sb.append('!');
             firstParagraph = false;
-            sb.append(alignChar(ParagraphStyle.orDefault(p.getParagraphStyle()).alignment())).append('#');
+            sb.append(encodeLook(ParagraphStyle.orDefault(p.getParagraphStyle()))).append('#');
 
             boolean firstRun = true;
             for (StyledSegment<Either<String, MathObject>, TextStyle> seg : p.getStyledSegments()) {
@@ -60,9 +61,9 @@ public final class CellCodec {
         try {
             for (String p : encoded.split("!", -1)) {
                 int hash = p.indexOf('#');
-                TextAlignment align = hash > 0 ? alignFrom(p.charAt(0)) : TextAlignment.LEFT;
+                ParagraphStyle look = hash > 0 ? decodeLook(p.substring(0, hash)) : ParagraphStyle.DEFAULT;
                 String runsPart = hash >= 0 ? p.substring(hash + 1) : p;
-                ParagraphContent pc = new ParagraphContent(false, align);
+                ParagraphContent pc = new ParagraphContent(false, look);
                 for (String run : runsPart.split("&")) {
                     if (run.isEmpty())
                         continue;
@@ -93,7 +94,7 @@ public final class CellCodec {
             if (!firstParagraph)
                 sb.append('!');
             firstParagraph = false;
-            sb.append(alignChar(p.alignment)).append('#');
+            sb.append(encodeLook(p.style)).append('#');
             boolean firstRun = true;
             for (RunContent r : p.runs) {
                 if (!r.isMath() && (r.text == null || r.text.isEmpty()))
@@ -114,7 +115,7 @@ public final class CellCodec {
     public static String normalize(String encoded) {
         List<ParagraphContent> out = new ArrayList<>();
         for (ParagraphContent p : parse(encoded)) {
-            ParagraphContent np = new ParagraphContent(false, p.alignment);
+            ParagraphContent np = new ParagraphContent(false, p.style);
             for (RunContent r : p.runs) {
                 TextStyle st = canonical(r.style);
                 if (r.isMath()) {
@@ -185,11 +186,34 @@ public final class CellCodec {
     }
 
     private static String color(Color c) {
-        return c == null ? NULL : ColorUtil.toHex(c);
+        return c == null ? NULL : ColorUtil.toHexWithOpacity(c);
     }
 
     private static Color parseColor(String s) {
         return NULL.equals(s) ? null : ColorUtil.fromHex(s);
+    }
+
+    private static String encodeLook(ParagraphStyle s) {
+        String align = String.valueOf(alignChar(s.alignment()));
+        if (s.chosen().withAlignment(TextAlignment.LEFT).equals(ParagraphStyle.DEFAULT))
+            return align;
+        return String.join(";", align,
+                (s.list() == null ? "-" : s.list().name().substring(0, 1)) + "," + s.level() + "," + s.start(),
+                String.valueOf(s.indent()), String.valueOf(s.lineSpacing()), String.valueOf(s.spaceBefore()),
+                String.valueOf(s.spaceAfter()), String.valueOf(s.heading()));
+    }
+
+    private static ParagraphStyle decodeLook(String encoded) {
+        ParagraphStyle s = ParagraphStyle.DEFAULT.withAlignment(alignFrom(encoded.charAt(0)));
+        String[] f = encoded.split(";");
+        if (f.length < 7)
+            return s;
+        String[] list = f[1].split(",");
+        ListKind kind = list[0].equals("B") ? ListKind.BULLET : list[0].equals("N") ? ListKind.NUMBER : null;
+        return s.withHeading(Integer.parseInt(f[6]))
+                .withSpacing(Double.parseDouble(f[3]), Double.parseDouble(f[4]), Double.parseDouble(f[5]))
+                .withIndent(Double.parseDouble(f[2]))
+                .withList(kind, Integer.parseInt(list[1]), Integer.parseInt(list[2]));
     }
 
     private static char alignChar(TextAlignment a) {

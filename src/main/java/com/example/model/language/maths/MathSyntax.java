@@ -313,7 +313,7 @@ public final class MathSyntax {
                 List<String> p = pieces(raw, '|', 2);
                 yield new Limit(parseArgument(p.get(0)), parseArgument(p.get(1)));
             }
-            case IMAGE -> null;
+            case IMAGE, TOC, PAGE_NUMBER, PAGE_COUNT -> null;
         };
     }
 

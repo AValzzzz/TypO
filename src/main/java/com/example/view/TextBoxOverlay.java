@@ -1,5 +1,6 @@
 package com.example.view;
 
+import java.util.List;
 import java.util.function.Consumer;
 
 import org.fxmisc.richtext.CharacterHit;
@@ -12,6 +13,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.scene.Cursor;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -73,10 +75,10 @@ public class TextBoxOverlay extends Pane implements Layerable {
         });
         editor.addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, e -> {
             ContextMenu menu = editor.hasSelection()
-                    ? new TextFormatMenu(editor,
-                            change -> editor.updateSelectionStyle(change),
-                            align -> editor.updateSelectionParagraphStyle(s -> s.withAlignment(align)))
+                    ? TextFormatMenu.ofObject(editor)
                     : new TextBoxFormatMenu(this);
+            if (!editor.hasSelection())
+                menu.getItems().addAll(0, List.of(TextFormatMenu.submenu(menu, editor), new SeparatorMenuItem()));
             showMenu(menu, e);
             e.consume();
         });

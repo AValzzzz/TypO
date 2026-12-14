@@ -1,7 +1,6 @@
 package com.example.model.io;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,16 +16,14 @@ public final class DocumentExporter {
     }
 
     public static void writeDocx(List<Page> pages, Path target) throws IOException {
-        new DocxDocumentWriter().write(capture(pages), target);
+        new DocxDocumentWriter().write(contents(pages), target);
     }
 
-    public static String snapshot(List<Page> pages) {
-        WordXmlWriter w = new WordXmlWriter();
-        String document = w.documentXml(capture(pages));
-        return document + new String(w.sidecar().toXml(), StandardCharsets.UTF_8);
+    public static DocumentState snapshot(List<Page> pages) {
+        return new DocumentState(pages);
     }
 
-    private static List<PageContent> capture(List<Page> pages) {
+    public static List<PageContent> contents(List<Page> pages) {
         List<PageContent> content = new ArrayList<>();
         for (Page page : pages)
             content.add(PageContent.capture(page));

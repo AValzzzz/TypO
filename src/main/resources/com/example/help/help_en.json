@@ -47,7 +47,7 @@
     "q_arrow": {"question": "Do you want to create a new arrow?"},
     "q_shape": {"question": "Do you want to create a new shape (circle, square, triangle)?"},
 
-    "q_text": {"question": "Do you want to format text (style, alignment, links)?"},
+    "q_text": {"question": "Do you want to format text (style, alignment, lists, titles, links)?"},
     "q_text1": {"question": "Do you want to change the look of characters (bold, size, color, underline, highlight)?"},
     "q_text2": {"question": "Do you want to align a paragraph (left, center, right, justify)?"},
     "q_textbox": {"question": "Do you want to place text freely on the page (text box)?"},
@@ -64,9 +64,15 @@
     "q_file1": {"question": "Do you want to save your document?"},
     "q_file2": {"question": "Do you want to open an existing document?"},
 
-    "q_page": {"question": "Is it about pages (add, delete, orientation)?"},
+    "q_page": {"question": "Is it about pages (add, delete, orientation, header, footer)?"},
     "q_page1": {"question": "Do you want to add a page?"},
     "q_view": {"question": "Do you want to move around the document (zoom, scroll)?"},
+
+    "q_find": {"question": "Do you want to find or replace words?"},
+    "q_file3": {"question": "Do you want to start a new document?"},
+    "q_file4": {"question": "Do you want to print?"},
+    "q_file5": {"question": "Do you want to get back work that was not saved?"},
+    "q_keys": {"question": "Do you want to know the keyboard shortcuts?"},
 
     "q_settings": {"question": "Do you want to change the settings (colors, margins, page numbers)?"},
     "q_set1": {"question": "Do you want to change the page margins?"},
@@ -78,9 +84,10 @@
         "Many things are created by typing a command: a backslash (\\), the command name, then Space.",
         "> \\pi  then Space  →  π",
         "- Math: \\a/b, \\x^2, \\x_i, \\sqrt(x), \\matrix(1,2;3,4), \\sum, \\int, \\prod, \\lim and symbols like \\pi or \\<=",
-        "- Objects: \\circle, \\square, \\triangle, \\arrow and \\tab (table)",
+        "- Objects: \\circle, \\square, \\triangle, \\arrow, \\tab (table) and \\toc (table of contents)",
         "- Press Backspace right after a conversion to get the raw command back and edit it.",
-        "- To write a real backslash, type it twice (\\\\)."
+        "- To write a real backslash, type it twice (\\\\).",
+        "- Spaces are allowed inside parentheses: \\matrix(1, 2; 3, 4)."
       ],
       "keywords": ["command", "commands", "backslash", "slash command", "shortcut", "how commands work", "convert", "escape", "type command", "space"],
       "captions": ["Type a backslash and a command name…", "…then press Space: the command is converted.", "Press Backspace right after to get the raw command back and edit it."]
@@ -280,6 +287,7 @@
         "> \\tab",
         "A 2×2 table appears (up to 20 rows × 20 columns). Then you can:",
         "- Click a cell and type. Cells support formatting and \\ commands too.",
+        "- Tab goes to the next cell and Shift+Tab to the previous one. Tab in the last cell adds a row. Ctrl+Tab types a tab.",
         "- Change the number of rows and columns: right-click the table, type a number in Rows or Columns and press Enter.",
         "- Merge cells: drag across several cells to select them, right-click, then Merge cells. Right-click a merged cell and choose Split cells to undo.",
         "- Resize: drag a divider between cells. Hold Ctrl while dragging to move a single divider, and Alt to turn off snapping.",
@@ -342,7 +350,7 @@
       "title": "Import an image",
       "body": [
         "- Right-click an empty area of the page (with no text selected).",
-        "- Choose Import an image and pick a file.",
+        "- Choose Import an image and pick a file. Or copy an image (a screenshot, an image of a web page, an image file) and press Ctrl+V.",
         "- The image is placed on the page. Click it to move it; the blue square resizes it and the green dot rotates it.",
         "- Right-click the image for opacity and layer order. Select it and press Delete to remove it."
       ],
@@ -371,15 +379,98 @@
         "- Bold, Italic, Strikethrough.",
         "- Underline, Dotted underline and Underline color.",
         "- Highlight and Highlight color.",
-        "- Alignment (see the alignment topic)."
+        "- Alignment (see the alignment topic).",
+        "- With nothing selected, right-click the page and open Text format: it applies to what you type next."
       ],
       "keywords": ["bold", "italic", "underline", "strikethrough", "highlight", "color", "colour", "font size", "size", "format", "formatting", "style", "text color", "dotted", "marker", "strike"],
       "captions": ["Select some text, then right-click.", "Size", "Color", "Bold", "Italic", "Strikethrough", "Underline", "Highlight", "Alignment", "Also available: dotted underline, underline color and highlight color."]
     },
+    "q_par1": {"question": "Do you want a list, with bullets or numbers?"},
+    "q_par2": {"question": "Do you want to change the space between lines or move a paragraph to the right?"},
+    "q_par3": {"question": "Is it about titles or a table of contents?"},
+    "q_par4": {"question": "Do you want a table of contents?"},
+    "q_page2": {"question": "Do you want to delete a page or change its orientation?"},
+    "text_list": {
+      "title": "Make a list",
+      "body": [
+        "- Type - and a space at the start of a line for bullets, or 1. and a space for numbers. Ctrl+Z gives back what you typed.",
+        "- You can also press Ctrl+L (bullets) or Ctrl+Shift+L (numbers), or right-click, open Text format and then List.",
+        "- Enter makes the next item. Enter on an empty item ends the list.",
+        "- Tab moves an item one level in, Shift+Tab one level out.",
+        "- Backspace at the start of an item removes its bullet or number.",
+        "- The numbers are always kept up to date. Type 5. and a space to start at 5."
+      ],
+      "keywords": ["list", "lists", "bullet", "bullets", "bullet point", "number", "numbered", "numbering", "numbered list", "dash", "item", "level", "sub list", "ctrl l", "enumeration"]
+    },
+    "text_spacing": {
+      "title": "Space between lines and indents",
+      "body": [
+        "- Click in the paragraph, or select several, then right-click and open Text format.",
+        "- Spacing has the space between the lines, the space after the paragraph, and entries to move the paragraph to the right or back.",
+        "- Backspace at the start of a paragraph moves it back too."
+      ],
+      "keywords": ["spacing", "line spacing", "space", "interline", "double spacing", "indent", "indentation", "paragraph", "space after", "margin of a paragraph"]
+    },
+    "text_titles": {
+      "title": "Titles",
+      "body": [
+        "- Click in the line, then press Ctrl+1 for a title, Ctrl+2 for a subtitle or Ctrl+3 for a smaller one.",
+        "- Or right-click, open Text format and then Title. Choose normal text to go back.",
+        "- After a title, Enter goes back to normal text.",
+        "- Titles are used by the table of contents, and they are real titles in Word too."
+      ],
+      "keywords": ["title", "titles", "heading", "headings", "subtitle", "chapter", "section", "ctrl 1", "ctrl 2", "ctrl 3", "heading 1"]
+    },
+    "text_toc": {
+      "title": "Table of contents",
+      "body": [
+        "- Give your chapters a title style first (Ctrl+1, Ctrl+2, Ctrl+3).",
+        "- Click where the table goes, then type \\toc and a space. Or right-click the page and choose the table of contents.",
+        "- It always shows the current titles and page numbers: there is nothing to update.",
+        "- Click a line to go to its title.",
+        "- To remove the table, put the cursor just after it and press Backspace."
+      ],
+      "keywords": ["table of contents", "contents", "toc", "summary", "index", "outline", "chapters", "list of titles", "\\toc"]
+    },
+    "page_header": {
+      "title": "Header and footer",
+      "body": [
+        "- Double-click in the top or bottom margin of a page and type. Or right-click the page and open Header and footer.",
+        "- Press Escape, or click in the page, when you are done.",
+        "- The same text is shown on every page.",
+        "- While you edit it, right-click to insert the page number or the number of pages, or to leave the first page without it.",
+        "- If the margin is too small, the text of the page makes room.",
+        "- For a simple number at the bottom of each page, you can also turn on page numbers in Settings."
+      ],
+      "keywords": ["header", "footer", "headers", "footers", "top of the page", "bottom of the page", "page number", "number of pages", "every page", "first page", "margin text", "letterhead"]
+    },
+    "q_spell": {"question": "Is it about spelling mistakes?"},
+    "q_push": {"question": "Do you want the text to go above and below an image or a table, instead of behind it?"},
+    "text_spelling": {
+      "title": "Check the spelling",
+      "body": [
+        "- Words that are in neither the English nor the French dictionary are underlined in red. It works without internet.",
+        "- Right-click an underlined word to choose another one, or to add it to your dictionary so that it is not underlined anymore.",
+        "- Only the spelling of words is checked, not the grammar.",
+        "- To turn it off, open Settings and untick Check spelling."
+      ],
+      "keywords": ["spelling", "spell", "spell check", "spell checker", "mistake", "mistakes", "typo", "red", "red underline", "underlined in red", "dictionary", "correct", "correction", "orthography"]
+    },
+    "object_push": {
+      "title": "Keep the text away from an image or a table",
+      "body": [
+        "- Images and tables float over the page: the text does not move for them.",
+        "- To change that for one of them, right-click it and tick Text above and below.",
+        "- The text then follows when you move it or change its size.",
+        "- A paragraph is never cut in two by an object: it goes under it as a whole.",
+        "- Untick it to let the object float again."
+      ],
+      "keywords": ["wrap", "wrapping", "text wrapping", "push", "around", "overlap", "over the text", "behind", "text behind", "above and below", "image", "picture", "table"]
+    },
     "text_align": {
       "title": "Align a paragraph",
       "body": [
-        "- Select the text of the paragraph (or click in it), then right-click.",
+        "- Select the text of the paragraph, then right-click. Or just click in the paragraph, right-click and open Text format.",
         "- Open Alignment and choose Align left, Center, Align right or Justify.",
         "- Alignment is not available inside code blocks.",
         "- It works in table cells and text boxes too."
@@ -453,7 +544,7 @@
         "> ```",
         "- The block gets a code background and syntax highlighting.",
         "- Highlighted languages: Java, Python, JavaScript/TypeScript, C, C++, C#, HTML/XML, CSS, JSON, SQL, Bash, OCaml. Others get generic highlighting.",
-        "- The fence lines are dimmed when your cursor is outside the block.",
+        "- The lines with the backticks are hidden when your cursor is outside the block.",
         "- The color theme is chosen in Settings.",
         "- You can run some languages: right-click inside the block (see the run topic)."
       ],
@@ -480,9 +571,67 @@
         "- All code blocks update immediately."
       ],
       "keywords": ["code theme", "theme", "dark", "light", "code colors", "syntax colors", "code appearance"],
-      "captions": ["Open Settings and choose the code block theme.", "Background color", "App theme", "Code block theme", "Number the pages", "Margins (cm)"]
+      "captions": ["Open Settings and choose the code block theme.", "Smooth caret", "App theme", "Code block theme", "Number the pages", "Margins (cm)"]
     },
 
+    "shortcuts": {
+      "title": "Keyboard shortcuts",
+      "body": [
+        "On a Mac, use Cmd instead of Ctrl.",
+        "- Text: Ctrl+B bold, Ctrl+I italic, Ctrl+U underline.",
+        "- Titles: Ctrl+1, Ctrl+2, Ctrl+3. Press again for normal text.",
+        "- Lists: Ctrl+L bullets, Ctrl+Shift+L numbers, Tab and Shift+Tab to change level.",
+        "- Ctrl+F find, Ctrl+H find and replace.",
+        "- Ctrl+Z undo, Ctrl+Y redo.",
+        "- Ctrl+X cut, Ctrl+C copy, Ctrl+V paste (text, images and objects).",
+        "- Ctrl+A select the whole document.",
+        "- Document: Ctrl+N new, Ctrl+O open, Ctrl+S save, Ctrl+Shift+S save as, Ctrl+P print.",
+        "- Ctrl+Home and Ctrl+End: start and end of the document.",
+        "- Zoom: Ctrl and + or -, Ctrl+0 for the normal size.",
+        "- In a table: Tab next cell, Shift+Tab previous cell."
+      ],
+      "keywords": ["shortcut", "shortcuts", "keyboard", "keys", "hotkey", "ctrl", "cmd", "ctrl b", "bold", "italic", "underline", "key combination"]
+    },
+    "text_find": {
+      "title": "Find and replace text",
+      "body": [
+        "- Press Ctrl+F and type what you are looking for. Everything found is marked on the pages.",
+        "- Enter goes to the next one, Shift+Enter to the previous one, and Escape closes the bar.",
+        "- Aa makes a difference between capital and small letters.",
+        "- Press Ctrl+H, or click the small arrow of the bar, to replace text. Replace changes one result and Replace all changes every one.",
+        "- Table cells and text boxes are searched too.",
+        "- Ctrl+Z undoes a replacement."
+      ],
+      "keywords": ["find", "search", "replace", "look for", "ctrl f", "ctrl h", "word", "substitute", "change word", "replace all"]
+    },
+    "file_new": {
+      "title": "Start a new document",
+      "body": [
+        "- Click the New document button, or press Ctrl+N.",
+        "- If the current document has changes, TypO asks whether to save them.",
+        "- The new document uses the margins and page numbers chosen in Settings."
+      ],
+      "keywords": ["new", "new document", "new file", "blank document", "empty document", "start over", "ctrl n", "create document"]
+    },
+    "file_print": {
+      "title": "Print a document",
+      "body": [
+        "- Press Ctrl+P.",
+        "- Choose the printer, the pages (for example 1-3, 5) and the number of copies.",
+        "- The pages are printed as they are exported to PDF."
+      ],
+      "keywords": ["print", "printer", "printing", "paper", "ctrl p", "copies", "both sides", "two sided"]
+    },
+    "file_recover": {
+      "title": "Get back work that was not saved",
+      "body": [
+        "- While a document has changes that are not saved, TypO keeps a copy of it every 30 seconds.",
+        "- If TypO or the computer stops, TypO offers to recover this copy the next time it starts.",
+        "- Your own file only changes when you save.",
+        "- The copy is deleted when you save or close the document normally."
+      ],
+      "keywords": ["recover", "recovery", "backup", "autosave", "automatic save", "crash", "lost", "lost work", "not saved", "restore", "power cut"]
+    },
     "file_save": {
       "title": "Save your document",
       "body": [
@@ -498,7 +647,8 @@
       "body": [
         "- Click the Open button and choose a .docx file.",
         "- Only .docx files can be opened.",
-        "- Documents saved by TypO come back with all their objects, margins and page settings."
+        "- Documents saved by TypO come back with all their objects, margins and page settings.",
+        "- Documents made with Word can contain things that TypO does not keep, such as headers or comments. TypO warns you before saving over them."
       ],
       "keywords": ["open", "load", "open file", "open document", "docx", "reopen", "import document"]
     },
@@ -507,7 +657,7 @@
       "body": [
         "- Click the Save As button and choose a name and a type.",
         "- Word document (.docx): can be reopened in TypO and opened in Word.",
-        "- PDF: a picture of each page. It cannot be reopened for editing, and code output panels are not included.",
+        "- PDF: the pages as you see them, with text that can be selected. It cannot be reopened for editing, and code output panels are not included.",
         "- After a .docx Save As, Ctrl+S saves to that file."
       ],
       "keywords": ["save as", "export", "pdf", "docx", "word", "export pdf", "convert", "rename", "new file", "format"]
@@ -518,6 +668,8 @@
       "body": [
         "- Click the New Page button to add a blank page at the end.",
         "- A new page is also created automatically when your text no longer fits on the page.",
+        "- Text flows between a page and the ones created automatically after it: when there is room again, it goes back up.",
+        "- A page added with New Page starts after a page break: its text stays on it. To remove the break, press Backspace at the very start of the page.",
         "- New pages follow the margins and page numbering set in Settings."
       ],
       "keywords": ["new page", "add page", "page", "another page", "next page", "overflow", "pagination", "page break"],
@@ -528,7 +680,7 @@
       "body": [
         "- Right-click an empty area of the page (with no text selected).",
         "- Toggle Orientation (Portrait/Landscape) switches that page.",
-        "- Delete Page removes it; the remaining pages are renumbered.",
+        "- Delete Page removes it; the remaining pages are renumbered. Ctrl+Z brings it back. The only page of a document cannot be deleted.",
         "- Import an image is in the same menu."
       ],
       "keywords": ["delete page", "remove page", "orientation", "landscape", "portrait", "rotate page", "page menu", "page layout"],
@@ -539,7 +691,8 @@
       "body": [
         "- Zoom: Ctrl + mouse wheel (from 0.8× to 3×).",
         "- Move up and down: mouse wheel or the vertical scrollbar.",
-        "- Move left and right: Shift + mouse wheel or the horizontal scrollbar."
+        "- Move left and right: Shift + mouse wheel or the horizontal scrollbar.",
+        "- With the keyboard: Ctrl and + or - to zoom, Ctrl+0 for the normal size, Ctrl+Home and Ctrl+End for the start and the end of the document."
       ],
       "keywords": ["zoom", "scroll", "pan", "navigate", "move view", "zoom in", "zoom out", "scrollbar", "magnify", "shift scroll", "ctrl scroll"],
       "captions": ["Ctrl + mouse wheel: zoom in or out.", "Mouse wheel: move up and down.", "Shift + mouse wheel: move left and right."]
@@ -549,12 +702,13 @@
       "title": "Change the page margins",
       "body": [
         "- Click the Settings button and open Margins (cm).",
-        "- Type a value in centimeters for Left, Top, Right or Bottom, then press Enter.",
+        "- Type a value in centimeters for Left, Top, Right or Bottom, then press Enter or click elsewhere.",
+        "- Margins chosen here are also used for new documents.",
         "- Tick Link all four to apply the same margin to the four sides.",
         "- Left + Right and Top + Bottom must each stay within 19 cm. A field turns red when the value is not valid."
       ],
       "keywords": ["margin", "margins", "page margins", "padding", "white space", "link margins"],
-      "captions": ["Click Settings, then open Margins (cm).", "Background color", "App theme", "Code block theme", "Number the pages", "Margins (cm)", "Type a value in cm for Left, Top, Right or Bottom and press Enter.", "Link all four applies the same margin to the four sides."]
+      "captions": ["Click Settings, then open Margins (cm).", "Smooth caret", "App theme", "Code block theme", "Number the pages", "Margins (cm)", "Type a value in cm for Left, Top, Right or Bottom and press Enter.", "Link all four applies the same margin to the four sides."]
     },
     "settings_page_numbers": {
       "title": "Show page numbers",
@@ -564,19 +718,20 @@
         "- The number appears at the bottom of each page, in the document and in the exports."
       ],
       "keywords": ["page number", "page numbers", "numbering", "number pages", "footer", "pagination numbers"],
-      "captions": ["Click Settings and tick Number the pages.", "Background color", "App theme", "Code block theme", "Number the pages", "Margins (cm)"]
+      "captions": ["Click Settings and tick Number the pages.", "Smooth caret", "App theme", "Code block theme", "Number the pages", "Margins (cm)"]
     },
     "settings_colors": {
       "title": "Change colors and appearance",
       "body": [
         "- Click the Settings button.",
-        "- Background color: the color behind the pages.",
-        "- App theme: the colors of the whole app (selection included). Import… loads your own theme file (.json).",
+        "- Reduce animations and Smooth caret: how things move on screen.",
+        "- App theme: the colors of the whole app (background and selection included). Import… loads your own theme file (.json).",
         "- Code block theme: the look of code blocks.",
-        "- Number the pages and Margins (cm) are in the same menu."
+        "- Number the pages and Margins (cm) are in the same menu.",
+        "- The language of the app is also chosen here (it changes at the next start)."
       ],
       "keywords": ["background", "background color", "selection color", "app theme", "dark mode", "import theme", "colors", "colours", "settings", "preferences", "theme", "appearance", "code theme"],
-      "captions": ["Click Settings to change colors.", "Background color", "App theme", "Code block theme", "Number the pages", "Margins (cm)"]
+      "captions": ["Click Settings to change colors.", "Smooth caret", "App theme", "Code block theme", "Number the pages", "Margins (cm)"]
     },
 
     "not_found": {

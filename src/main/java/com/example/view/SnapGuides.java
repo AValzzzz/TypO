@@ -7,6 +7,7 @@ import java.util.function.Function;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
+import javafx.geometry.Bounds;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.input.MouseEvent;
@@ -74,10 +75,10 @@ public class SnapGuides {
     }
 
     public static Rect rectOf(Node n) {
-        if (n instanceof ShapeOverlay s)
-            return new Rect(s.getLayoutX(), s.getLayoutY(), s.getShapeWidth(), s.getShapeHeight());
-        if (n instanceof ImageOverlay i)
-            return new Rect(i.getLayoutX(), i.getLayoutY(), i.getImageWidth(), i.getImageHeight());
+        if (n instanceof BoxOverlay b) {
+            Bounds r = b.rotatedBounds();
+            return new Rect(b.getLayoutX() + r.getMinX(), b.getLayoutY() + r.getMinY(), r.getWidth(), r.getHeight());
+        }
         if (n instanceof TableOverlay t)
             return new Rect(t.getLayoutX(), t.getLayoutY(), t.prefWidth(-1), t.prefHeight(-1));
         if (n instanceof TextBoxOverlay b)
@@ -91,6 +92,9 @@ public class SnapGuides {
             clear();
             return new double[] { x, y };
         }
+        double ox = r.x() - self.getLayoutX(), oy = r.y() - self.getLayoutY();
+        x += ox;
+        y += oy;
         List<Rect> others = this.others.apply(self);
         double thr = threshold();
         List<Double> xt = targets(others, pane.getWidth(), true);
@@ -103,7 +107,7 @@ public class SnapGuides {
 
         show(new double[] { nx, nx + r.w() / 2, nx + r.w() }, xt,
                 new double[] { ny, ny + r.h() / 2, ny + r.h() }, yt);
-        return new double[] { nx, ny };
+        return new double[] { nx - ox, ny - oy };
     }
 
     public double[] resize(Node self, double w, double h, boolean snapW, boolean snapH, boolean disabled) {

@@ -1,12 +1,11 @@
 module com.example.javafx {
     requires javafx.controls;
     requires javafx.fxml;
-    requires com.gluonhq.charm.glisten;
-    requires com.gluonhq.attach.util;
     requires org.fxmisc.richtext;
     requires transitive javafx.graphics;
     requires reactfx;
     requires org.fxmisc.flowless;
+    requires org.fxmisc.undo;
 
     requires javafx.swing;
     requires java.desktop;
@@ -22,6 +21,9 @@ module com.example.javafx {
     requires org.apache.poi.poi;
 
     requires com.google.gson;
+
+    requires org.apache.lucene.core;
+    requires org.apache.lucene.analysis.common;
 
     opens com.example to javafx.graphics, javafx.fxml;
     opens com.example.controller to javafx.fxml;

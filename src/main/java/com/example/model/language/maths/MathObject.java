@@ -6,7 +6,14 @@ public class MathObject {
     public enum Type {
         FRACTION, EXPONENT, SUBSCRIPT, SQRT, MATRIX,
         SUM("\u03A3"), INTEGRAL("\u222B"), PRODUCT("\u03A0"),
-        LIMIT, IMAGE;
+        LIMIT, IMAGE,
+        TOC,
+        PAGE_NUMBER, PAGE_COUNT;
+
+        public boolean isMath() {
+            return ordinal() < IMAGE.ordinal();
+        }
+
         private final String symbol;
         Type() { this(null); }
         Type(String symbol) { this.symbol = symbol; }

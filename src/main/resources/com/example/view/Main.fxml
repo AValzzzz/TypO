@@ -43,6 +43,7 @@
 
       <HBox spacing="10.0" AnchorPane.topAnchor="15.0" AnchorPane.leftAnchor="15.0">
          <children>
+            <Button fx:id="newButton" text="%toolbar.new" onAction="#handleNew" />
             <Button fx:id="openButton" text="%toolbar.open" onAction="#handleOpenFile" />
             <Button fx:id="saveButton" text="%toolbar.save" onAction="#handleSave" />
             <Button fx:id="saveAsButton" text="%toolbar.saveAs" onAction="#handleSaveAs" />

@@ -48,7 +48,7 @@
     "q_arrow": {"question": "Voulez-vous créer une nouvelle flèche ?"},
     "q_shape": {"question": "Voulez-vous créer une nouvelle forme (cercle, carré, triangle) ?"},
 
-    "q_text": {"question": "Voulez-vous mettre en forme du texte (style, alignement, liens) ?"},
+    "q_text": {"question": "Voulez-vous mettre en forme du texte (style, alignement, listes, titres, liens) ?"},
     "q_text1": {"question": "Voulez-vous changer l'apparence des caractères (gras, taille, couleur, soulignement, surlignage) ?"},
     "q_text2": {"question": "Voulez-vous aligner un paragraphe (gauche, centré, droite, justifié) ?"},
     "q_textbox": {"question": "Voulez-vous placer du texte librement sur la page (zone de texte) ?"},
@@ -65,9 +65,15 @@
     "q_file1": {"question": "Voulez-vous enregistrer votre document ?"},
     "q_file2": {"question": "Voulez-vous ouvrir un document existant ?"},
 
-    "q_page": {"question": "Est-ce à propos des pages (ajout, suppression, orientation) ?"},
+    "q_page": {"question": "Est-ce à propos des pages (ajout, suppression, orientation, en-tête, pied de page) ?"},
     "q_page1": {"question": "Voulez-vous ajouter une page ?"},
     "q_view": {"question": "Voulez-vous vous déplacer dans le document (zoom, défilement) ?"},
+
+    "q_find": {"question": "Voulez-vous rechercher ou remplacer des mots ?"},
+    "q_file3": {"question": "Voulez-vous commencer un nouveau document ?"},
+    "q_file4": {"question": "Voulez-vous imprimer ?"},
+    "q_file5": {"question": "Voulez-vous récupérer un travail qui n'a pas été enregistré ?"},
+    "q_keys": {"question": "Voulez-vous connaître les raccourcis clavier ?"},
 
     "q_settings": {"question": "Voulez-vous modifier les paramètres (couleurs, marges, numéros de page) ?"},
     "q_set1": {"question": "Voulez-vous modifier les marges de la page ?"},
@@ -78,10 +84,11 @@
       "body": [
         "Beaucoup d'éléments se créent en tapant une commande : une barre oblique inverse (\\), le nom de la commande, puis Espace.",
         "> \\pi  puis Espace  →  π",
-        "- Maths : \\a/b, \\x^2, \\x_i, \\sqrt(x), \\matrix(1,2;3,4), \\sum, \\int, \\prod, \\lim et des symboles comme \\pi ou \\\\<=",
-        "- Objets : \\circle, \\square, \\triangle, \\arrow et \\tab (tableau)",
+        "- Maths : \\a/b, \\x^2, \\x_i, \\sqrt(x), \\matrix(1,2;3,4), \\sum, \\int, \\prod, \\lim et des symboles comme \\pi ou \\<=",
+        "- Objets : \\circle, \\square, \\triangle, \\arrow, \\tab (tableau) et \\toc (table des matières)",
         "- Appuyez sur Retour arrière juste après une conversion pour retrouver la commande brute et la modifier.",
-        "- Pour écrire une vraie barre oblique inverse, tapez-la deux fois (\\\\)."
+        "- Pour écrire une vraie barre oblique inverse, tapez-la deux fois (\\\\).",
+        "- Les espaces sont permis entre parenthèses : \\matrix(1, 2; 3, 4)."
       ],
       "keywords": ["commande", "commandes", "backslash", "antislash", "barre oblique inverse", "raccourci", "fonctionnement des commandes", "convertir", "echapper", "taper une commande", "espace"],
       "captions": ["Tapez une barre oblique inverse et un nom de commande…", "…puis appuyez sur Espace : la commande est convertie.", "Appuyez sur Retour arrière juste après pour retrouver la commande brute et la modifier."]
@@ -281,6 +288,7 @@
         "> \\tab",
         "Un tableau 2×2 apparaît (jusqu'à 20 lignes × 20 colonnes). Vous pouvez ensuite :",
         "- Cliquer dans une cellule et taper. Les cellules acceptent aussi la mise en forme et les commandes \\.",
+        "- Passer à la cellule suivante avec Tab, à la précédente avec Maj+Tab. Tab dans la dernière cellule ajoute une ligne, et Ctrl+Tab tape une tabulation.",
         "- Changer le nombre de lignes et de colonnes : clic droit sur le tableau, tapez un nombre dans Lignes ou Colonnes et appuyez sur Entrée.",
         "- Fusionner des cellules : faites glisser sur plusieurs cellules pour les sélectionner, clic droit, puis Fusionner les cellules. Faites un clic droit sur une cellule fusionnée et choisissez Séparer les cellules pour annuler.",
         "- Redimensionner : faites glisser un séparateur entre les cellules. Maintenez Ctrl pendant le glissement pour déplacer un seul séparateur, et Alt pour désactiver l'aimantation.",
@@ -343,7 +351,7 @@
       "title": "Importer une image",
       "body": [
         "- Faites un clic droit sur une zone vide de la page (sans texte sélectionné).",
-        "- Choisissez Importer une image et sélectionnez un fichier.",
+        "- Choisissez Importer une image et sélectionnez un fichier. Ou copiez une image (une capture d'écran, une image d'une page web, un fichier image) et appuyez sur Ctrl+V.",
         "- L'image est placée sur la page. Cliquez dessus pour la déplacer ; le carré bleu la redimensionne et le point vert la fait pivoter.",
         "- Faites un clic droit sur l'image pour l'opacité et l'ordre des calques. Sélectionnez-la et appuyez sur Suppr pour la supprimer."
       ],
@@ -372,15 +380,98 @@
         "- Gras, Italique, Barré.",
         "- Souligné, Soulignement en pointillés et Couleur du soulignement.",
         "- Surligné et Couleur du surlignage.",
-        "- Alignement (voir la rubrique sur l'alignement)."
+        "- Alignement (voir la rubrique sur l'alignement).",
+        "- Sans sélection, faites un clic droit sur la page et ouvrez Format du texte : le choix s'applique à ce que vous tapez ensuite."
       ],
       "keywords": ["gras", "italique", "souligne", "souligner", "barre", "barrer", "surligne", "surligner", "couleur", "taille", "police", "mise en forme", "formater", "style", "couleur du texte", "pointilles", "marqueur", "rayer"],
       "captions": ["Sélectionnez du texte, puis faites un clic droit.", "Taille", "Couleur", "Gras", "Italique", "Barré", "Souligné", "Surligné", "Alignement", "Également disponibles : soulignement en pointillés, couleur du soulignement et couleur du surlignage."]
     },
+    "q_par1": {"question": "Voulez-vous une liste, à puces ou numérotée ?"},
+    "q_par2": {"question": "Voulez-vous changer l'espace entre les lignes ou décaler un paragraphe vers la droite ?"},
+    "q_par3": {"question": "Est-ce à propos des titres ou d'une table des matières ?"},
+    "q_par4": {"question": "Voulez-vous une table des matières ?"},
+    "q_page2": {"question": "Voulez-vous supprimer une page ou changer son orientation ?"},
+    "text_list": {
+      "title": "Faire une liste",
+      "body": [
+        "- Tapez - puis une espace au début d'une ligne pour des puces, ou 1. puis une espace pour des numéros. Ctrl+Z redonne ce que vous avez tapé.",
+        "- Vous pouvez aussi appuyer sur Ctrl+L (puces) ou Ctrl+Maj+L (numéros), ou faire un clic droit, ouvrir Format du texte puis Liste.",
+        "- Entrée crée l'élément suivant. Entrée sur un élément vide termine la liste.",
+        "- Tab décale un élément d'un niveau, Maj+Tab le ramène.",
+        "- Retour arrière au début d'un élément enlève sa puce ou son numéro.",
+        "- Les numéros sont toujours à jour. Tapez 5. puis une espace pour commencer à 5."
+      ],
+      "keywords": ["liste", "listes", "puce", "puces", "tiret", "numero", "numeros", "numeroter", "numerotee", "liste numerotee", "liste a puces", "element", "niveau", "sous liste", "ctrl l", "enumeration"]
+    },
+    "text_spacing": {
+      "title": "Interligne et retraits",
+      "body": [
+        "- Cliquez dans le paragraphe, ou sélectionnez-en plusieurs, puis faites un clic droit et ouvrez Format du texte.",
+        "- Espacement contient l'espace entre les lignes, l'espace après le paragraphe, et de quoi décaler le paragraphe vers la droite ou le ramener.",
+        "- Retour arrière au début d'un paragraphe le ramène aussi."
+      ],
+      "keywords": ["interligne", "espacement", "espace", "double interligne", "retrait", "alinea", "indentation", "decaler", "paragraphe", "espace apres"]
+    },
+    "text_titles": {
+      "title": "Titres",
+      "body": [
+        "- Cliquez dans la ligne, puis appuyez sur Ctrl+1 pour un titre, Ctrl+2 pour un sous-titre ou Ctrl+3 pour un titre plus petit.",
+        "- Ou faites un clic droit, ouvrez Format du texte puis Titre. Choisissez le texte normal pour revenir en arrière.",
+        "- Après un titre, Entrée revient au texte normal.",
+        "- Les titres servent à la table des matières, et ce sont aussi de vrais titres dans Word."
+      ],
+      "keywords": ["titre", "titres", "sous titre", "chapitre", "section", "ctrl 1", "ctrl 2", "ctrl 3", "titre 1", "en gros"]
+    },
+    "text_toc": {
+      "title": "Table des matières",
+      "body": [
+        "- Donnez d'abord un style de titre à vos chapitres (Ctrl+1, Ctrl+2, Ctrl+3).",
+        "- Cliquez à l'endroit voulu, puis tapez \\toc et une espace. Ou faites un clic droit sur la page et choisissez la table des matières.",
+        "- Elle affiche toujours les titres et les numéros de page actuels : il n'y a rien à mettre à jour.",
+        "- Cliquez sur une ligne pour aller à son titre.",
+        "- Pour enlever la table, placez le curseur juste après et appuyez sur Retour arrière."
+      ],
+      "keywords": ["table des matieres", "sommaire", "matieres", "toc", "plan", "index", "chapitres", "liste des titres", "\\toc"]
+    },
+    "page_header": {
+      "title": "En-tête et pied de page",
+      "body": [
+        "- Double-cliquez dans la marge du haut ou du bas d'une page et tapez. Ou faites un clic droit sur la page et ouvrez En-tête et pied de page.",
+        "- Appuyez sur Échap, ou cliquez dans la page, quand vous avez fini.",
+        "- Le même texte est affiché sur toutes les pages.",
+        "- Pendant que vous le modifiez, un clic droit permet d'insérer le numéro de page ou le nombre de pages, ou de laisser la première page sans ce texte.",
+        "- Si la marge est trop petite, le texte de la page laisse la place.",
+        "- Pour un simple numéro en bas de chaque page, vous pouvez aussi activer la numérotation dans les Paramètres."
+      ],
+      "keywords": ["en tete", "entete", "pied de page", "pied", "haut de page", "bas de page", "numero de page", "nombre de pages", "toutes les pages", "premiere page", "marge"]
+    },
+    "q_spell": {"question": "Est-ce à propos des fautes d'orthographe ?"},
+    "q_push": {"question": "Voulez-vous que le texte passe au-dessus et en dessous d'une image ou d'un tableau, au lieu de passer derrière ?"},
+    "text_spelling": {
+      "title": "Vérifier l'orthographe",
+      "body": [
+        "- Les mots absents des dictionnaires français et anglais sont soulignés en rouge. Cela fonctionne sans internet.",
+        "- Faites un clic droit sur un mot souligné pour en choisir un autre, ou pour l'ajouter à votre dictionnaire afin qu'il ne soit plus souligné.",
+        "- Seule l'orthographe des mots est vérifiée, pas la grammaire.",
+        "- Pour désactiver la vérification, ouvrez les Paramètres et décochez Vérifier l'orthographe."
+      ],
+      "keywords": ["orthographe", "faute", "fautes", "correcteur", "correction", "corriger", "rouge", "souligne en rouge", "dictionnaire", "erreur"]
+    },
+    "object_push": {
+      "title": "Écarter le texte d'une image ou d'un tableau",
+      "body": [
+        "- Les images et les tableaux flottent sur la page : le texte ne bouge pas pour eux.",
+        "- Pour changer cela pour l'un d'eux, faites un clic droit dessus et cochez Texte au-dessus et en dessous.",
+        "- Le texte suit ensuite quand vous le déplacez ou changez sa taille.",
+        "- Un paragraphe n'est jamais coupé en deux par un objet : il passe en entier en dessous.",
+        "- Décochez l'option pour laisser l'objet flotter à nouveau."
+      ],
+      "keywords": ["habillage", "pousser", "ecarter", "autour", "chevauche", "par dessus le texte", "derriere", "au dessus et en dessous", "image", "photo", "tableau"]
+    },
     "text_align": {
       "title": "Aligner un paragraphe",
       "body": [
-        "- Sélectionnez le texte du paragraphe (ou cliquez dedans), puis faites un clic droit.",
+        "- Sélectionnez le texte du paragraphe, puis faites un clic droit. Ou cliquez simplement dans le paragraphe, faites un clic droit et ouvrez Format du texte.",
         "- Ouvrez Alignement et choisissez Aligner à gauche, Centrer, Aligner à droite ou Justifier.",
         "- L'alignement n'est pas disponible dans les blocs de code.",
         "- Il fonctionne aussi dans les cellules de tableau et les zones de texte."
@@ -454,7 +545,7 @@
         "> ```",
         "- Le bloc reçoit un fond de code et une coloration syntaxique.",
         "- Langages colorés : Java, Python, JavaScript/TypeScript, C, C++, C#, HTML/XML, CSS, JSON, SQL, Bash, OCaml. Les autres reçoivent une coloration générique.",
-        "- Les lignes de délimitation sont atténuées quand votre curseur est hors du bloc.",
+        "- Les lignes avec les accents graves sont masquées quand votre curseur est hors du bloc.",
         "- Le thème de couleurs se choisit dans les Paramètres.",
         "- Vous pouvez exécuter certains langages : clic droit dans le bloc (voir la rubrique sur l'exécution)."
       ],
@@ -481,9 +572,67 @@
         "- Tous les blocs de code sont mis à jour immédiatement."
       ],
       "keywords": ["theme du code", "theme", "sombre", "clair", "couleurs du code", "couleurs de syntaxe", "apparence du code"],
-      "captions": ["Ouvrez les Paramètres et choisissez le thème des blocs de code.", "Couleur de fond", "Thème de l'application", "Thème des blocs de code", "Numéroter les pages", "Marges (cm)"]
+      "captions": ["Ouvrez les Paramètres et choisissez le thème des blocs de code.", "Curseur fluide", "Thème de l'application", "Thème des blocs de code", "Numéroter les pages", "Marges (cm)"]
     },
 
+    "shortcuts": {
+      "title": "Raccourcis clavier",
+      "body": [
+        "Sur Mac, utilisez Cmd à la place de Ctrl.",
+        "- Texte : Ctrl+B gras, Ctrl+I italique, Ctrl+U souligné.",
+        "- Titres : Ctrl+1, Ctrl+2, Ctrl+3. Appuyez à nouveau pour le texte normal.",
+        "- Listes : Ctrl+L puces, Ctrl+Maj+L numéros, Tab et Maj+Tab pour changer de niveau.",
+        "- Ctrl+F rechercher, Ctrl+H rechercher et remplacer.",
+        "- Ctrl+Z annuler, Ctrl+Y rétablir.",
+        "- Ctrl+X couper, Ctrl+C copier, Ctrl+V coller (texte, images et objets).",
+        "- Ctrl+A sélectionner tout le document.",
+        "- Document : Ctrl+N nouveau, Ctrl+O ouvrir, Ctrl+S enregistrer, Ctrl+Maj+S enregistrer sous, Ctrl+P imprimer.",
+        "- Ctrl+Début et Ctrl+Fin : début et fin du document.",
+        "- Zoom : Ctrl et + ou -, Ctrl+0 pour la taille normale.",
+        "- Dans un tableau : Tab cellule suivante, Maj+Tab cellule précédente."
+      ],
+      "keywords": ["raccourci", "raccourcis", "clavier", "touches", "ctrl", "cmd", "ctrl b", "gras", "italique", "souligné", "combinaison de touches"]
+    },
+    "text_find": {
+      "title": "Rechercher et remplacer du texte",
+      "body": [
+        "- Appuyez sur Ctrl+F et tapez ce que vous cherchez. Tout ce qui est trouvé est marqué sur les pages.",
+        "- Entrée va au résultat suivant, Maj+Entrée au précédent, et Échap ferme la barre.",
+        "- Aa fait la différence entre majuscules et minuscules.",
+        "- Appuyez sur Ctrl+H, ou cliquez sur la petite flèche de la barre, pour remplacer du texte. Remplacer change un résultat et Tout remplacer les change tous.",
+        "- Les cellules de tableau et les zones de texte sont aussi parcourues.",
+        "- Ctrl+Z annule un remplacement."
+      ],
+      "keywords": ["rechercher", "recherche", "trouver", "chercher", "remplacer", "ctrl f", "ctrl h", "mot", "changer un mot", "tout remplacer"]
+    },
+    "file_new": {
+      "title": "Commencer un nouveau document",
+      "body": [
+        "- Cliquez sur le bouton Nouveau document, ou appuyez sur Ctrl+N.",
+        "- Si le document actuel a des modifications, TypO demande s'il faut les enregistrer.",
+        "- Le nouveau document utilise les marges et les numéros de page choisis dans les Paramètres."
+      ],
+      "keywords": ["nouveau", "nouveau document", "nouveau fichier", "document vierge", "document vide", "recommencer", "ctrl n", "créer un document"]
+    },
+    "file_print": {
+      "title": "Imprimer un document",
+      "body": [
+        "- Appuyez sur Ctrl+P.",
+        "- Choisissez l'imprimante, les pages (par exemple 1-3, 5) et le nombre de copies.",
+        "- Les pages sont imprimées telles qu'elles sont exportées en PDF."
+      ],
+      "keywords": ["imprimer", "imprimante", "impression", "papier", "ctrl p", "copies", "recto verso"]
+    },
+    "file_recover": {
+      "title": "Récupérer un travail non enregistré",
+      "body": [
+        "- Tant qu'un document a des modifications non enregistrées, TypO en garde une copie toutes les 30 secondes.",
+        "- Si TypO ou l'ordinateur s'arrête, TypO propose de récupérer cette copie au prochain démarrage.",
+        "- Votre propre fichier ne change que quand vous enregistrez.",
+        "- La copie est supprimée quand vous enregistrez ou fermez le document normalement."
+      ],
+      "keywords": ["récupérer", "récupération", "sauvegarde", "sauvegarde automatique", "enregistrement automatique", "plantage", "planté", "pc planté", "ordinateur éteint", "perdu", "travail perdu", "non enregistré", "restaurer", "coupure de courant"]
+    },
     "file_save": {
       "title": "Enregistrer votre document",
       "body": [
@@ -499,7 +648,8 @@
       "body": [
         "- Cliquez sur le bouton Ouvrir et choisissez un fichier .docx.",
         "- Seuls les fichiers .docx peuvent être ouverts.",
-        "- Les documents enregistrés par TypO reviennent avec tous leurs objets, leurs marges et leurs réglages de page."
+        "- Les documents enregistrés par TypO reviennent avec tous leurs objets, leurs marges et leurs réglages de page.",
+        "- Les documents créés avec Word peuvent contenir des éléments que TypO ne garde pas, comme les en-têtes ou les commentaires. TypO vous prévient avant d'enregistrer par-dessus."
       ],
       "keywords": ["ouvrir", "charger", "ouvrir un fichier", "ouvrir un document", "docx", "rouvrir", "importer un document"]
     },
@@ -508,7 +658,7 @@
       "body": [
         "- Cliquez sur le bouton Enregistrer sous et choisissez un nom et un type.",
         "- Document Word (.docx) : peut être rouvert dans TypO et ouvert dans Word.",
-        "- PDF : une image de chaque page. Il ne peut pas être rouvert pour modification, et les panneaux de sortie de code ne sont pas inclus.",
+        "- PDF : les pages telles que vous les voyez, avec du texte sélectionnable. Il ne peut pas être rouvert pour modification, et les panneaux de sortie de code ne sont pas inclus.",
         "- Après un Enregistrer sous en .docx, Ctrl+S enregistre dans ce fichier."
       ],
       "keywords": ["enregistrer sous", "exporter", "export", "pdf", "docx", "word", "exporter en pdf", "convertir", "renommer", "nouveau fichier", "format"]
@@ -519,6 +669,8 @@
       "body": [
         "- Cliquez sur le bouton Nouvelle page pour ajouter une page vierge à la fin.",
         "- Une nouvelle page est aussi créée automatiquement quand votre texte ne tient plus sur la page.",
+        "- Le texte circule entre une page et celles créées automatiquement à sa suite : quand il y a de nouveau de la place, il remonte.",
+        "- Une page ajoutée avec Nouvelle page commence après un saut de page : son texte y reste. Pour enlever le saut, appuyez sur Retour arrière tout au début de la page.",
         "- Les nouvelles pages suivent les marges et la numérotation définies dans les Paramètres."
       ],
       "keywords": ["nouvelle page", "ajouter une page", "page", "une autre page", "page suivante", "debordement", "pagination", "saut de page"],
@@ -529,7 +681,7 @@
       "body": [
         "- Faites un clic droit sur une zone vide de la page (sans texte sélectionné).",
         "- Basculer l'orientation (Portrait/Paysage) change cette page.",
-        "- Supprimer la page la retire ; les pages restantes sont renumérotées.",
+        "- Supprimer la page la retire ; les pages restantes sont renumérotées. Ctrl+Z la fait revenir. La seule page d'un document ne peut pas être supprimée.",
         "- Importer une image se trouve dans le même menu."
       ],
       "keywords": ["supprimer une page", "retirer une page", "orientation", "paysage", "portrait", "faire pivoter la page", "menu de la page", "mise en page"],
@@ -540,7 +692,8 @@
       "body": [
         "- Zoom : Ctrl + molette de la souris (de 0,8× à 3×).",
         "- Monter et descendre : molette de la souris ou barre de défilement verticale.",
-        "- Aller à gauche et à droite : Maj + molette de la souris ou barre de défilement horizontale."
+        "- Aller à gauche et à droite : Maj + molette de la souris ou barre de défilement horizontale.",
+        "- Au clavier : Ctrl et + ou - pour zoomer, Ctrl+0 pour la taille normale, Ctrl+Début et Ctrl+Fin pour le début et la fin du document."
       ],
       "keywords": ["zoom", "defiler", "defilement", "deplacer la vue", "naviguer", "zoomer", "dezoomer", "barre de defilement", "agrandir", "reduire", "maj molette", "ctrl molette"],
       "captions": ["Ctrl + molette de la souris : zoomer ou dézoomer.", "Molette de la souris : monter et descendre.", "Maj + molette de la souris : aller à gauche et à droite."]
@@ -550,12 +703,13 @@
       "title": "Changer les marges de la page",
       "body": [
         "- Cliquez sur le bouton Paramètres et ouvrez Marges (cm).",
-        "- Tapez une valeur en centimètres pour Gauche, Haut, Droite ou Bas, puis appuyez sur Entrée.",
+        "- Tapez une valeur en centimètres pour Gauche, Haut, Droite ou Bas, puis appuyez sur Entrée ou cliquez ailleurs.",
+        "- Les marges choisies ici servent aussi aux nouveaux documents.",
         "- Cochez Lier les quatre pour appliquer la même marge aux quatre côtés.",
         "- Gauche + Droite et Haut + Bas doivent chacun rester dans 19 cm. Un champ devient rouge quand la valeur n'est pas valide."
       ],
       "keywords": ["marge", "marges", "marges de page", "espacement", "espace blanc", "lier les marges"],
-      "captions": ["Cliquez sur Paramètres, puis ouvrez Marges (cm).", "Couleur de fond", "Thème de l'application", "Thème des blocs de code", "Numéroter les pages", "Marges (cm)", "Tapez une valeur en cm pour Gauche, Haut, Droite ou Bas et appuyez sur Entrée.", "Lier les quatre applique la même marge aux quatre côtés."]
+      "captions": ["Cliquez sur Paramètres, puis ouvrez Marges (cm).", "Curseur fluide", "Thème de l'application", "Thème des blocs de code", "Numéroter les pages", "Marges (cm)", "Tapez une valeur en cm pour Gauche, Haut, Droite ou Bas et appuyez sur Entrée.", "Lier les quatre applique la même marge aux quatre côtés."]
     },
     "settings_page_numbers": {
       "title": "Afficher les numéros de page",
@@ -565,20 +719,20 @@
         "- Le numéro apparaît en bas de chaque page, dans le document et dans les exports."
       ],
       "keywords": ["numero de page", "numeros de page", "numerotation", "numeroter les pages", "pied de page", "numeros de pagination"],
-      "captions": ["Cliquez sur Paramètres et cochez Numéroter les pages.", "Couleur de fond", "Thème de l'application", "Thème des blocs de code", "Numéroter les pages", "Marges (cm)"]
+      "captions": ["Cliquez sur Paramètres et cochez Numéroter les pages.", "Curseur fluide", "Thème de l'application", "Thème des blocs de code", "Numéroter les pages", "Marges (cm)"]
     },
     "settings_colors": {
       "title": "Changer les couleurs et l'apparence",
       "body": [
         "- Cliquez sur le bouton Paramètres.",
-        "- Couleur de fond : la couleur derrière les pages.",
-        "- Thème de l'application : les couleurs de toute l'application (sélection comprise). Importer… charge votre propre fichier de thème (.json).",
+        "- Réduire les animations et Curseur fluide : la façon dont les choses bougent à l'écran.",
+        "- Thème de l'application : les couleurs de toute l'application (fond et sélection compris). Importer… charge votre propre fichier de thème (.json).",
         "- Thème des blocs de code : l'apparence des blocs de code.",
         "- Numéroter les pages et Marges (cm) sont dans le même menu.",
         "- La langue de l'application se change aussi ici (au prochain lancement)."
       ],
       "keywords": ["fond", "couleur de fond", "couleur de selection", "theme de l'application", "mode sombre", "importer un theme", "couleurs", "parametres", "preferences", "theme", "apparence", "theme du code", "langue", "francais", "anglais"],
-      "captions": ["Cliquez sur Paramètres pour changer les couleurs.", "Couleur de fond", "Thème de l'application", "Thème des blocs de code", "Numéroter les pages", "Marges (cm)"]
+      "captions": ["Cliquez sur Paramètres pour changer les couleurs.", "Curseur fluide", "Thème de l'application", "Thème des blocs de code", "Numéroter les pages", "Marges (cm)"]
     },
 
     "not_found": {

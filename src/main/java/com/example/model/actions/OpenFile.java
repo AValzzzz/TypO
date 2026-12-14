@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.function.BiConsumer;
 
 import com.example.model.i18n.I18n;
+import com.example.model.io.DocumentSession;
 import com.example.model.io.DocxDocumentWriter;
 import com.example.model.io.PageContent;
 
@@ -19,9 +20,11 @@ import javafx.stage.Window;
 public class OpenFile implements AppAction {
 
     private final Window owner;
+    private final DocumentSession session;
     private final BiConsumer<List<PageContent>, Path> onLoaded;
 
-    public OpenFile(Window owner, BiConsumer<List<PageContent>, Path> onLoaded) {
+    public OpenFile(Window owner, DocumentSession session, BiConsumer<List<PageContent>, Path> onLoaded) {
+        this.session = session;
         this.owner = owner;
         this.onLoaded = onLoaded;
     }
@@ -41,8 +44,10 @@ public class OpenFile implements AppAction {
 
     public void open(Path file) {
         try {
-            List<PageContent> pages = new DocxDocumentWriter().read(file);
+            DocxDocumentWriter reader = new DocxDocumentWriter();
+            List<PageContent> pages = reader.read(file);
             onLoaded.accept(pages, file);
+            session.setLosses(reader.losses());
         } catch (IOException e) {
             new Alert(AlertType.ERROR, I18n.t("file.error.open", e.getMessage())).showAndWait();
         }

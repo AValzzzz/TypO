@@ -10,6 +10,7 @@ import com.example.model.i18n.I18n;
 import com.example.model.settings.AppSettings;
 import com.example.model.settings.AppTheme;
 import com.example.model.settings.CodeTheme;
+import com.example.model.settings.Margins;
 
 import javafx.beans.value.WeakChangeListener;
 import javafx.geometry.Pos;
@@ -55,6 +56,11 @@ public class SettingsMenu extends ContextMenu {
 
         CheckBox pageNumberBox = new CheckBox(I18n.t("settings.pageNumbers"));
         pageNumberBox.selectedProperty().bindBidirectional(settings.showPageNumbersProperty());
+        pageNumberBox.setOnAction(e -> settings.rememberPageNumbers());
+
+        CheckBox spellBox = new CheckBox(I18n.t("settings.spellCheck"));
+        spellBox.selectedProperty().bindBidirectional(settings.spellCheckProperty());
+        getItems().add(new CustomMenuItem(spellBox, false));
 
         CheckBox reduceBox = new CheckBox(I18n.t("settings.reduceMotion"));
         reduceBox.setSelected(Motion.isReduced());
@@ -70,6 +76,10 @@ public class SettingsMenu extends ContextMenu {
         refreshMarginFields();
 
         Menu menu = new Menu(I18n.t("settings.margins"));
+        setOnHiding(e -> {
+            for (int i = 0; i < marginFields.length; i++)
+                commitIfTyped(i);
+        });
         menu.getItems().addAll(
                 row(I18n.t("settings.marginLeft"), marginFields[LEFT]),
                 row(I18n.t("settings.marginTop"), marginFields[TOP]),
@@ -87,8 +97,8 @@ public class SettingsMenu extends ContextMenu {
 
         Label restartNote = new Label(I18n.t("settings.restartNote"));
         restartNote.getStyleClass().add("settings-note");
-        restartNote.visibleProperty().bind(languageChoice.valueProperty().isNotEqualTo(I18n.active()));
-        restartNote.managedProperty().bind(restartNote.visibleProperty());
+        CustomMenuItem restartItem = new CustomMenuItem(restartNote, false);
+        restartItem.visibleProperty().bind(languageChoice.valueProperty().isNotEqualTo(I18n.active()));
 
         getItems().addAll(
                 row(I18n.t("settings.appTheme"), appThemeChoice, importTheme),
@@ -99,7 +109,7 @@ public class SettingsMenu extends ContextMenu {
                 menu,
                 new SeparatorMenuItem(),
                 row(I18n.t("settings.language"), languageChoice),
-                new CustomMenuItem(restartNote, false));
+                restartItem);
     }
 
     private TextField createMarginField(int index) {
@@ -107,8 +117,22 @@ public class SettingsMenu extends ContextMenu {
         field.setPrefColumnCount(5);
         field.setPromptText("cm");
         field.setOnAction(e -> commitMargin(index));
+        field.focusedProperty().addListener((obs, was, is) -> {
+            if (!is)
+                commitIfTyped(index);
+        });
         field.textProperty().addListener((obs, o, n) -> field.setStyle(""));
         return field;
+    }
+
+    private void commitIfTyped(int index) {
+        if (!marginFields[index].getText().equals(format(currentMargins()[index])))
+            commitMargin(index);
+    }
+
+    private static double[] currentMargins() {
+        AppSettings s = AppSettings.getInstance();
+        return new double[] { s.getMarginLeft(), s.getMarginTop(), s.getMarginRight(), s.getMarginBottom() };
     }
 
     private void commitMargin(int index) {
@@ -122,7 +146,7 @@ public class SettingsMenu extends ContextMenu {
         }
 
         AppSettings s = AppSettings.getInstance();
-        double[] m = { s.getMarginLeft(), s.getMarginTop(), s.getMarginRight(), s.getMarginBottom() };
+        double[] m = currentMargins();
         if (linkBox.isSelected())
             Arrays.fill(m, value);
         else
@@ -133,7 +157,9 @@ public class SettingsMenu extends ContextMenu {
             return;
         }
 
+        Margins before = s.getMargins();
         s.setMarginsCm(m[LEFT], m[TOP], m[RIGHT], m[BOTTOM]);
+        s.rememberMargins(before);
         refreshMarginFields();
     }
 
@@ -142,11 +168,9 @@ public class SettingsMenu extends ContextMenu {
     }
 
     private void refreshMarginFields() {
-        AppSettings s = AppSettings.getInstance();
-        marginFields[LEFT].setText(format(s.getMarginLeft()));
-        marginFields[TOP].setText(format(s.getMarginTop()));
-        marginFields[RIGHT].setText(format(s.getMarginRight()));
-        marginFields[BOTTOM].setText(format(s.getMarginBottom()));
+        double[] m = currentMargins();
+        for (int i = 0; i < m.length; i++)
+            marginFields[i].setText(format(m[i]));
     }
 
     private static String format(double cm) {

@@ -7,6 +7,7 @@ import javafx.scene.Node;
 public interface Layerable {
     String LEVEL_KEY = "layer.level";
     String CONTROL_KEY = "layer.control";
+    String PUSH_KEY = "layer.pushesText";
 
     interface Control {
         boolean canMoveUp();
@@ -36,6 +37,14 @@ public interface Layerable {
 
     default void setLevel(int level) {
         node().getProperties().put(LEVEL_KEY, level);
+    }
+
+    default boolean isPushingText() {
+        return Boolean.TRUE.equals(node().getProperties().get(PUSH_KEY));
+    }
+
+    default void setPushingText(boolean pushing) {
+        node().getProperties().put(PUSH_KEY, pushing);
     }
 
     default Control getLayerControl() {

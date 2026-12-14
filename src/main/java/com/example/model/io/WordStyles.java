@@ -8,6 +8,8 @@ import java.util.Map;
 
 import org.w3c.dom.Element;
 
+import com.example.model.ParagraphStyle;
+import com.example.model.ParagraphStyle.ListKind;
 import com.example.model.TextStyle;
 import static com.example.model.io.Ooxml.W;
 import static com.example.model.io.Ooxml.attr;
@@ -31,6 +33,7 @@ final class WordStyles {
     private Element defPpr;
     private final Map<String, String> numAbstract = new HashMap<>();
     private final Map<String, Map<Integer, String>> absFmt = new HashMap<>();
+    private final Map<String, Integer> starts = new HashMap<>();
     private final Map<String, int[]> counters = new HashMap<>();
 
     WordStyles(WordPackage pkg) {
@@ -70,12 +73,22 @@ final class WordStyles {
             Element root = Ooxml.parse(b).getDocumentElement();
             for (Element an : kids(root, W, "abstractNum")) {
                 Map<Integer, String> lv = new HashMap<>();
-                for (Element l : kids(an, W, "lvl"))
-                    lv.put((int) num(attr(l, W, "ilvl"), 0), wval(kid(l, W, "numFmt")));
+                for (Element l : kids(an, W, "lvl")) {
+                    int level = (int) num(attr(l, W, "ilvl"), 0);
+                    lv.put(level, wval(kid(l, W, "numFmt")));
+                    starts.put("abs" + attr(an, W, "abstractNumId") + "/" + level,
+                            (int) num(wval(kid(l, W, "start")), 1));
+                }
                 absFmt.put(attr(an, W, "abstractNumId"), lv);
             }
-            for (Element n : kids(root, W, "num"))
+            for (Element n : kids(root, W, "num")) {
                 numAbstract.put(attr(n, W, "numId"), wval(kid(n, W, "abstractNumId")));
+                for (Element o : kids(n, W, "lvlOverride")) {
+                    Element start = kid(o, W, "startOverride");
+                    if (start != null)
+                        starts.put(attr(n, W, "numId") + "/" + attr(o, W, "ilvl"), (int) num(wval(start), 1));
+                }
+            }
         } catch (Exception ignored) {
         }
     }
@@ -127,6 +140,11 @@ final class WordStyles {
     static String styleId(Element pr, String local) {
         String v = wval(kid(pr, W, local));
         return v.isEmpty() ? null : v;
+    }
+
+    private static Color color(Element e, String attribute) {
+        String exact = attr(e, Ooxml.TYPO, "rgba");
+        return exact.matches("[0-9A-F]{8}") ? ColorUtil.fromHex(exact) : hexColor(attr(e, W, attribute));
     }
 
     private static Color hexColor(String v) {
@@ -190,18 +208,18 @@ final class WordStyles {
             String v = wval(u);
             if (!v.isEmpty() && !v.equals("none"))
                 s = s.withUnderline(true).withUnderlineDotted(v.startsWith("dot"))
-                        .withUnderlineColor(hexColor(attr(u, W, "color")));
+                        .withUnderlineColor(color(u, "color"));
         }
 
         Element shd = find(chain, "shd");
-        Color hl = shd == null ? null : hexColor(attr(shd, W, "fill"));
+        Color hl = shd == null ? null : color(shd, "fill");
         if (hl == null)
             hl = highlightColor(wval(find(chain, "highlight")));
         if (hl != null)
             s = s.withHighlight(hl);
 
         Element col = find(colorChain, "color");
-        Color c = col == null ? null : hexColor(wval(col));
+        Color c = col == null ? null : color(col, "val");
         if (c != null)
             s = s.withTextColor(c);
 
@@ -242,52 +260,65 @@ final class WordStyles {
         };
     }
 
-    String numberPrefix(List<Element> pchain) {
+    WordLists.Item listItem(List<Element> pchain) {
         Element np = find(pchain, "numPr");
-        if (np == null)
-            return "";
-        String numId = wval(kid(np, W, "numId"));
+        String numId = np == null ? "" : wval(kid(np, W, "numId"));
         if (numId.isEmpty() || numId.equals("0"))
-            return "";
-        int lvl = Math.max(0, Math.min(9, (int) num(wval(kid(np, W, "ilvl")), 0)));
+            return null;
+        int lvl = Math.clamp((int) num(wval(kid(np, W, "ilvl")), 0), 0, ParagraphStyle.MAX_LEVEL);
         String abs = numAbstract.get(numId);
         String fmt = abs == null ? "bullet" : absFmt.getOrDefault(abs, Map.of()).getOrDefault(lvl, "decimal");
-        int[] cnt = counters.computeIfAbsent(numId, k -> new int[10]);
-        cnt[lvl]++;
-        for (int i = lvl + 1; i < 10; i++)
+        if (fmt.equals("none"))
+            return null;
+        int[] cnt = counters.computeIfAbsent(numId, k -> new int[ParagraphStyle.MAX_LEVEL + 1]);
+        cnt[lvl] = cnt[lvl] == 0 ? starts.getOrDefault(numId + "/" + lvl, starts.getOrDefault("abs" + abs + "/" + lvl, 1))
+                : cnt[lvl] + 1;
+        for (int i = lvl + 1; i < cnt.length; i++)
             cnt[i] = 0;
-        String indent = "    ".repeat(lvl);
-        return indent + switch (fmt) {
-            case "none" -> "";
-            case "bullet" -> "\u2022 ";
-            case "lowerLetter" -> letters(cnt[lvl]).toLowerCase(Locale.ROOT) + ". ";
-            case "upperLetter" -> letters(cnt[lvl]) + ". ";
-            case "lowerRoman" -> roman(cnt[lvl]).toLowerCase(Locale.ROOT) + ". ";
-            case "upperRoman" -> roman(cnt[lvl]) + ". ";
-            default -> cnt[lvl] + ". ";
-        };
+        return new WordLists.Item(fmt.equals("bullet") ? ListKind.BULLET : ListKind.NUMBER, lvl, cnt[lvl], numId);
     }
 
-    private static String letters(int n) {
-        StringBuilder sb = new StringBuilder();
-        while (n > 0) {
-            n--;
-            sb.insert(0, (char) ('A' + n % 26));
-            n /= 26;
+    ParagraphStyle look(List<Element> pchain, String pStyle) {
+        ParagraphStyle s = ParagraphStyle.DEFAULT.withAlignment(alignment(pchain));
+        double before = spacing(pchain, "before", 0) / 20, after = spacing(pchain, "after", 0) / 20;
+        double line = 1;
+        if (!List.of("exact", "atLeast").contains(spacingText(pchain, "lineRule")))
+            line = Math.clamp(Math.round(spacing(pchain, "line", 240) / 0.24) / 1000.0, 0.7, 4);
+        s = s.withSpacing(line, Math.clamp(before, 0, 200), Math.clamp(after, 0, 200));
+        int heading = heading(pchain, pStyle);
+        if (heading > 0)
+            return s.withHeading(heading, s.spaceBefore(), s.spaceAfter());
+        for (Element e : pchain) {
+            Element ind = kid(e, W, "ind");
+            String left = attr(ind, W, "left").isEmpty() ? attr(ind, W, "start") : attr(ind, W, "left");
+            if (!left.isEmpty())
+                return s.withIndent(num(left, 0) / 20);
         }
-        return sb.toString();
+        return s;
     }
 
-    private static String roman(int n) {
-        int[] v = { 1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1 };
-        String[] s = { "M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I" };
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < v.length; i++)
-            while (n >= v[i]) {
-                sb.append(s[i]);
-                n -= v[i];
-            }
-        return sb.toString();
+    private static double spacing(List<Element> pchain, String attribute, double byDefault) {
+        return num(spacingText(pchain, attribute), byDefault);
+    }
+
+    private static String spacingText(List<Element> pchain, String attribute) {
+        for (Element e : pchain) {
+            String v = attr(kid(e, W, "spacing"), W, attribute);
+            if (!v.isEmpty())
+                return v;
+        }
+        return "";
+    }
+
+    private int heading(List<Element> pchain, String pStyle) {
+        Element level = find(pchain, "outlineLvl");
+        if (level != null) {
+            int n = (int) num(wval(level), 9) + 1;
+            return n >= 1 && n <= 3 ? n : 0;
+        }
+        Element style = styles.get(effStyle(pStyle));
+        String name = style == null ? "" : wval(kid(style, W, "name")).toLowerCase(Locale.ROOT);
+        return name.matches("heading [1-3]") ? name.charAt(8) - '0' : 0;
     }
 
     private String fontOf(List<Element> chain) {

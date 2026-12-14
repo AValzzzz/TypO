@@ -4,8 +4,16 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
-import com.example.model.code.syntax.Language;
+import org.fxmisc.richtext.model.StyleSpan;
+
+import com.example.model.TextStyle.CodeLook;
+import com.example.model.code.run.CodeBlocks;
+import com.example.model.code.run.CodeBlocks.Block;
+import com.example.model.code.run.CodeBlocks.Line;
+import com.example.model.code.run.CodeBlocks.Part;
 import com.example.model.code.syntax.Languages;
 import com.example.model.code.syntax.SyntaxHighlighter;
 import com.example.model.code.syntax.TokenType;
@@ -14,28 +22,29 @@ import com.example.model.settings.CodeTheme;
 import com.example.view.CoalescedTask;
 import com.example.view.RichTextArea;
 
+import javafx.beans.value.ChangeListener;
+import javafx.beans.value.WeakChangeListener;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.paint.Color;
 
 public class CodeBlockStyler {
-    private static final List<CodeBlockStyler> ACTIVE = new ArrayList<>();
     private static final String CODE_CARET_CLASS = "code-caret-active";
 
-    static {
-        AppSettings.getInstance().codeThemeProperty().addListener((obs, o, n) -> {
-            for (CodeBlockStyler s : ACTIVE)
-                s.rescan.schedule();
-        });
-    }
-
+    private final Page page;
+    private final Function<Page, List<Page>> chain;
     private final RichTextArea editor;
     private final CoalescedTask rescan = new CoalescedTask(this::rescan);
+    private final ChangeListener<CodeTheme> themeListener = (obs, o, n) -> {
+        refreshCaretStylesheet();
+        rescan.schedule();
+    };
     private boolean updating = false;
     private String injectedStylesheet;
 
-    public CodeBlockStyler(RichTextArea editor) {
-        this.editor = editor;
-        ACTIVE.add(this);
+    public CodeBlockStyler(Page page, Function<Page, List<Page>> chain) {
+        this.page = page;
+        this.chain = chain;
+        this.editor = page.getEditor();
 
         editor.addEventFilter(KeyEvent.KEY_TYPED, e -> rescan.schedule());
         editor.addEventFilter(KeyEvent.KEY_PRESSED, e -> rescan.schedule());
@@ -43,7 +52,7 @@ public class CodeBlockStyler {
         editor.plainTextChanges().subscribe(c -> rescan.schedule());
 
         refreshCaretStylesheet();
-        AppSettings.getInstance().codeThemeProperty().addListener((obs, o, n) -> refreshCaretStylesheet());
+        AppSettings.getInstance().codeThemeProperty().addListener(new WeakChangeListener<>(themeListener));
     }
 
     private void refreshCaretStylesheet() {
@@ -65,137 +74,95 @@ public class CodeBlockStyler {
             return;
         updating = true;
         try {
-            int paragraphCount = editor.getParagraphs().size();
-            int caretParagraph = editor.getCurrentParagraph();
-
-            List<int[]> fencePairs = new ArrayList<>();
-            Integer openIndex = null;
-            for (int i = 0; i < paragraphCount; i++) {
-                String line = editor.getParagraph(i).getText().trim();
-                if (line.startsWith("```")) {
-                    if (openIndex == null)
-                        openIndex = i;
-                    else {
-                        fencePairs.add(new int[] { openIndex, i });
-                        openIndex = null;
-                    }
-                }
-            }
-
-            boolean[] insideFence = new boolean[paragraphCount];
-            for (int[] pair : fencePairs) {
-                for (int i = pair[0]; i <= pair[1]; i++)
-                    insideFence[i] = true;
-            }
-
-            for (int[] pair : fencePairs) {
-                int open = pair[0];
-                int close = pair[1];
-                boolean caretInside = caretParagraph >= open && caretParagraph <= close;
-
-                styleFenceLine(open, caretInside);
-                styleFenceLine(close, caretInside);
-                styleBody(open, close);
-            }
-
-            for (int i = 0; i < paragraphCount; i++) {
-                if (!insideFence[i]) {
-                    clearLine(i);
-                }
-            }
-
-            boolean caretInsideAnyFence = caretParagraph >= 0 && caretParagraph < paragraphCount
-                    && insideFence[caretParagraph];
-            updateCaretColor(caretInsideAnyFence);
+            RichTextArea.runDerived(this::restyleChain);
         } finally {
             updating = false;
         }
     }
 
-    private void updateCaretColor(boolean insideCode) {
-        if (insideCode) {
-            if (!editor.getStyleClass().contains(CODE_CARET_CLASS))
-                editor.getStyleClass().add(CODE_CARET_CLASS);
-        } else {
+    private void restyleChain() {
+        List<Page> pages = chain.apply(page);
+        List<Line> lines = CodeBlocks.lines(pages);
+        int caretLine = -1;
+        for (Page p : pages) {
+            RichTextArea e = p.getEditor();
+            if (e.getScene() != null && e.getScene().getFocusOwner() == e)
+                caretLine = CodeBlocks.indexOf(lines, p, e.getCurrentParagraph());
+        }
+
+        int done = 0;
+        boolean caretInCode = false;
+        for (Block block : CodeBlocks.find(lines)) {
+            for (int k = done; k < block.open(); k++)
+                lines.get(k).parts().forEach(CodeBlockStyler::clearLine);
+            boolean caretInside = block.contains(caretLine);
+            caretInCode |= caretInside;
+            styleFence(lines.get(block.open()), caretInside);
+            styleFence(lines.get(block.close()), caretInside);
+            styleBody(lines, block);
+            done = block.close() + 1;
+        }
+        for (int k = done; k < lines.size(); k++)
+            lines.get(k).parts().forEach(CodeBlockStyler::clearLine);
+        for (Page p : pages)
+            updateCaretColor(p.getEditor(), caretInCode);
+    }
+
+    private static void updateCaretColor(RichTextArea editor, boolean insideCode) {
+        if (!insideCode)
             editor.getStyleClass().remove(CODE_CARET_CLASS);
-        }
+        else if (!editor.getStyleClass().contains(CODE_CARET_CLASS))
+            editor.getStyleClass().add(CODE_CARET_CLASS);
     }
 
-    private void clearLine(int paragraph) {
-        int len = editor.getParagraphLength(paragraph);
-        if (len == 0) {
-            editor.setParagraphCodeTheme(paragraph, null);
+    private static void restyle(Part p, UnaryOperator<TextStyle> change) {
+        if (p.length() > 0)
+            p.editor().restyle(p.offset(), p.length(), i -> null, (old, key) -> change.apply(old));
+    }
+
+    private static boolean isStyledAsCode(Part p) {
+        if (ParagraphStyle.orDefault(p.content().getParagraphStyle()).codeBlock())
+            return true;
+        for (StyleSpan<TextStyle> span : p.content().getStyleSpans())
+            if (span.getStyle().codeTheme() != null || span.getStyle().codeLook() != null)
+                return true;
+        return false;
+    }
+
+    private static void clearLine(Part p) {
+        if (!isStyledAsCode(p))
             return;
-        }
-        int start = editor.position(paragraph, 0).toOffset();
-        int end = editor.position(paragraph, len).toOffset();
-
-        editor.applyStyle(start, end, s -> {
-            Color color = s.textColor();
-            boolean wasCode = s.codeTheme() != null;
-            if (wasCode || color == Color.TRANSPARENT || color == Color.WHITESMOKE)
-                color = null;
-            Integer size = s.fontSize() != null && s.fontSize() == 1 ? Integer.valueOf(12) : s.fontSize();
-            return s.withCodeTheme(null).withFontSize(size).withTextColor(color);
-        });
-        editor.setParagraphCodeTheme(paragraph, null);
+        restyle(p, TextStyle::outsideCode);
+        p.editor().setParagraphCodeTheme(p.paragraph(), null);
     }
 
-    private void styleFenceLine(int paragraph, boolean visible) {
-        int len = editor.getParagraphLength(paragraph);
-        int start = editor.position(paragraph, 0).toOffset();
-        int end = editor.position(paragraph, len).toOffset();
-
+    private static void styleFence(Line line, boolean visible) {
         CodeTheme theme = AppSettings.getInstance().codeThemeProperty().get();
         Color markerColor = theme.getTextColor().deriveColor(0, 1, 1, 0.6);
-
-        editor.applyStyle(start, end, s -> visible
-                ? s.withCodeTheme(null).withFontSize(11).withTextColor(markerColor)
-                : s.withCodeTheme(null).withFontSize(1).withTextColor(Color.TRANSPARENT));
-
-        editor.setParagraphCodeTheme(paragraph, theme);
+        CodeLook look = visible ? new CodeLook(markerColor, 11) : new CodeLook(Color.TRANSPARENT, 1);
+        for (Part p : line.parts()) {
+            restyle(p, s -> s.withCodeTheme(null).withCodeLook(look));
+            p.editor().setParagraphCodeTheme(p.paragraph(), theme);
+        }
     }
 
-    private Language languageOf(int fenceParagraph) {
-        String line = editor.getParagraph(fenceParagraph).getText().trim();
-        String tag = line.length() > 3 ? line.substring(3).trim() : "";
-        int space = 0;
-        while (space < tag.length() && !Character.isWhitespace(tag.charAt(space)))
-            space++;
-        return Languages.forTag(tag.substring(0, space));
-    }
-
-    private void styleBody(int open, int close) {
-        int first = open + 1;
-        int last = close - 1;
-        if (first > last)
-            return;
-
+    private static void styleBody(List<Line> lines, Block block) {
         CodeTheme theme = AppSettings.getInstance().codeThemeProperty().get();
-        Language language = languageOf(open);
-
-        int[] offsets = new int[last - first + 1];
-        StringBuilder code = new StringBuilder();
-        for (int p = first; p <= last; p++) {
-            offsets[p - first] = code.length();
-            code.append(editor.getParagraph(p).getText());
-            if (p < last)
-                code.append('\n');
+        TokenType[] tokens = SyntaxHighlighter.highlight(CodeBlocks.code(lines, block),
+                Languages.forTag(CodeBlocks.tag(lines, block)));
+        int offset = 0;
+        for (int i = block.open() + 1; i < block.close(); i++) {
+            for (Part p : lines.get(i).parts()) {
+                int from = offset;
+                if (p.length() > 0)
+                    p.editor().restyle(p.offset(), p.length(), k -> colorFor(tokens[from + k], theme),
+                            (old, color) -> old.withCodeTheme(theme)
+                                    .withCodeLook(color == null ? null : new CodeLook(color, null)));
+                p.editor().setParagraphCodeTheme(p.paragraph(), theme);
+                offset += p.length();
+            }
+            offset++;
         }
-
-        TokenType[] tokens = SyntaxHighlighter.highlight(code.toString(), language);
-        for (int p = first; p <= last; p++)
-            styleBodyLine(p, tokens, offsets[p - first], theme);
-    }
-
-    private void styleBodyLine(int paragraph, TokenType[] tokens, int offset, CodeTheme theme) {
-        int len = editor.getParagraphLength(paragraph);
-        if (len > 0) {
-            editor.restyle(editor.position(paragraph, 0).toOffset(), len,
-                    i -> colorFor(tokens[offset + i], theme),
-                    (old, color) -> old.withCodeTheme(theme).withTextColor(color));
-        }
-        editor.setParagraphCodeTheme(paragraph, theme);
     }
 
     private static Color colorFor(TokenType type, CodeTheme theme) {

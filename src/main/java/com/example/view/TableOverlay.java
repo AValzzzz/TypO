@@ -25,6 +25,8 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.input.ContextMenuEvent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Pane;
@@ -67,8 +69,6 @@ public class TableOverlay extends Pane implements Layerable {
         EDGE, FIT, EQUAL
     }
 
-    // value is in drag space: the base size (plain drag) or the offset delta (Ctrl drag).
-    // EDGE/FIT draw a line at `line`; EQUAL draws bars over `equal` ({-1, k} = whole column/row k, else a cell).
     private record SnapTarget(SnapKind kind, double value, double line, List<int[]> equal) {
     }
 
@@ -142,7 +142,7 @@ public class TableOverlay extends Pane implements Layerable {
     private boolean handleSuppressed = false;
     private final CoalescedTask relayout = new CoalescedTask(this::requestLayout);
 
-    private Runnable onDelete;
+    private Runnable onDelete, onRowAdded;
 
     public TableOverlay(int rows, int cols, double x, double y, Consumer<RichTextArea> cellSetup) {
         this.cellSetup = cellSetup;
@@ -155,6 +155,7 @@ public class TableOverlay extends Pane implements Layerable {
         selectionShade.getStyleClass().add("table-selection");
         selectionShade.setStroke(null);
         selectionShade.setMouseTransparent(true);
+        selectionShade.getProperties().put("noExport", Boolean.TRUE);
 
         for (Path guide : List.of(edgeGuide, equalGuide)) {
             guide.setFill(null);
@@ -185,7 +186,7 @@ public class TableOverlay extends Pane implements Layerable {
         });
 
         setFocusTraversable(true);
-        focusedProperty().addListener((obs, o, n) -> grid.setStroke(n ? Color.web("#3399ff") : Color.BLACK));
+        focusedProperty().addListener((obs, o, n) -> updateGridColor());
 
         Overlays.deleteOnKey(this, e -> e.getTarget() == this, this::delete);
 
@@ -223,9 +224,7 @@ public class TableOverlay extends Pane implements Layerable {
             boolean multi = cellSel != null && countUnits(cellSel) > 1;
             ContextMenu menu;
             if (!multi && cell.hasSelection()) {
-                menu = new TextFormatMenu(cell,
-                        change -> cell.updateSelectionStyle(change),
-                        align -> cell.updateSelectionParagraphStyle(s -> s.withAlignment(align)));
+                menu = TextFormatMenu.ofObject(cell);
                 int[] unit = unitOf(cell);
                 if (unit != null) {
                     menu.getItems().add(new SeparatorMenuItem());
@@ -233,6 +232,8 @@ public class TableOverlay extends Pane implements Layerable {
                 }
             } else {
                 menu = tableMenu(cell);
+                if (!multi)
+                    menu.getItems().addAll(0, List.of(TextFormatMenu.submenu(menu, cell), new SeparatorMenuItem()));
             }
             showMenu(menu, e);
             e.consume();
@@ -274,8 +275,52 @@ public class TableOverlay extends Pane implements Layerable {
                 pressCell = null;
         });
 
+        cell.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() != KeyCode.TAB || e.isAltDown() || e.isMetaDown())
+                return;
+            if (e.isControlDown())
+                cell.replaceSelection("\t");
+            else
+                goToNextCell(cell, e.isShiftDown());
+            e.consume();
+        });
+
         cellSetup.accept(cell);
         return cell;
+    }
+
+    public List<RichTextArea> visibleCells() {
+        List<RichTextArea> order = new ArrayList<>();
+        for (int r = 0; r < cells.size(); r++)
+            for (int c = 0; c < cells.get(r).size(); c++)
+                if (!isHidden(r, c))
+                    order.add(cells.get(r).get(c));
+        return order;
+    }
+
+    private void goToNextCell(RichTextArea cell, boolean back) {
+        List<RichTextArea> order = visibleCells();
+        int next = order.indexOf(cell) + (back ? -1 : 1);
+        if (next < 0 || next >= order.size() && rowHeights.size() >= MAX_ROWS)
+            return;
+        RichTextArea target;
+        if (next < order.size()) {
+            target = order.get(next);
+        } else {
+            requestFocus(); 
+            resizeTable(rowHeights.size() + 1, colWidths.size());
+            if (onRowAdded != null)
+                onRowAdded.run();
+            target = cells.get(cells.size() - 1).get(0);
+        }
+        clearSelection();
+        cell.deselect();
+        target.requestFocus();
+        target.selectAll();
+    }
+
+    public void setOnRowAdded(Runnable r) {
+        onRowAdded = r;
     }
 
     public void resizeTable(int newRows, int newCols) {
@@ -346,8 +391,6 @@ public class TableOverlay extends Pane implements Layerable {
         return n % 2 == 1 ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2;
     }
 
-    // Scales columns (or rows) down proportionally, with their offsets, when the table runs past the
-    // page's right (or bottom) edge. Rows can't go below their text height, so they may still overflow.
     private void fitToPage(boolean horizontal) {
         if (!(getParent() instanceof Region page))
             return;
@@ -560,6 +603,7 @@ public class TableOverlay extends Pane implements Layerable {
         }
         if (!extra.isEmpty())
             extra.add(new SeparatorMenuItem());
+        extra.add(FormatMenu.pushItem(this));
         extra.addAll(FormatMenu.layerItems(this));
 
         TableFormatMenu menu = new TableFormatMenu(this, extra);
@@ -826,7 +870,6 @@ public class TableOverlay extends Pane implements Layerable {
         double delta = dragPos(drag, e) - drag.start;
 
         if (drag.lead) {
-            // Left/top edge: the first column/row grows towards the outside while the opposite edge stays put.
             double v = applySnap(Math.max(drag.minBase, drag.startBase - delta), e.isAltDown());
             if (snap != null)
                 snap.clear();
@@ -873,7 +916,6 @@ public class TableOverlay extends Pane implements Layerable {
         e.consume();
     }
 
-    // Edge drags move the table itself, so they are measured in the parent's coordinates.
     private double dragPos(Drag dr, MouseEvent e) {
         Point2D p = dr.lead && getParent() != null ? getParent().sceneToLocal(e.getSceneX(), e.getSceneY())
                 : sceneToLocal(e.getSceneX(), e.getSceneY());
@@ -976,6 +1018,11 @@ public class TableOverlay extends Pane implements Layerable {
     public void setHandleSuppressed(boolean suppressed) {
         this.handleSuppressed = suppressed;
         updateHandle();
+        updateGridColor();
+    }
+
+    private void updateGridColor() {
+        grid.setStroke(isFocused() && !handleSuppressed ? Color.web("#3399ff") : Color.BLACK);
     }
 
     public void focusFirstCell() {
@@ -1216,7 +1263,6 @@ public class TableOverlay extends Pane implements Layerable {
         return w > 0 ? Math.ceil(w) + 2 * PAD_H + 2 : 0;
     }
 
-    // Width of the longest paragraph laid out on a single line, measured from the rendered text nodes.
     private static double naturalWidth(Node n) {
         if (n instanceof TextFlow flow) {
             double w = 0;
@@ -1238,7 +1284,6 @@ public class TableOverlay extends Pane implements Layerable {
         return max;
     }
 
-    // Equal-size targets win within a wider radius; otherwise the closest edge/fit target is used.
     private double applySnap(double raw, boolean disabled) {
         drag.active = null;
         if (disabled)
@@ -1289,7 +1334,6 @@ public class TableOverlay extends Pane implements Layerable {
             equalGuide.setStrokeWidth(2 * w);
             boolean v = drag.vertical;
             if (t.kind() != SnapKind.EQUAL) {
-                // Lead-edge lines are recorded in the table's frame at drag start, which has moved since.
                 double at = t.line() - (drag.lead ? (v ? getLayoutX() : getLayoutY()) - drag.startLayout : 0);
                 if (v)
                     line(edge, at, -GUIDE_EXTEND, at, ys[ys.length - 1] + GUIDE_EXTEND);
@@ -1311,7 +1355,6 @@ public class TableOverlay extends Pane implements Layerable {
         equalGuide.getElements().setAll(equal);
     }
 
-    // A dimension bar with end ticks from a to b along the drag axis, placed at `at` across it.
     private static void bar(List<PathElement> out, boolean vertical, double a, double b, double at) {
         double tick = EQUAL_BAR / 2;
         a += 2;

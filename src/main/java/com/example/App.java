@@ -2,17 +2,19 @@ package com.example;
 
 import com.example.controller.InputController;
 import com.example.model.LinkOpener;
+import com.example.model.i18n.I18n;
 import com.example.view.Backdrop;
 import com.example.view.Motion;
 import com.example.view.Theme;
 
-import java.util.Locale;
-import java.util.ResourceBundle;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 public class App extends Application {
@@ -25,9 +27,7 @@ public class App extends Application {
     @Override
     public void start(Stage stage) throws Exception {
         LinkOpener.init(getHostServices());
-        ResourceBundle bundle = ResourceBundle.getBundle("com.example.i18n.messages", Locale.getDefault());
-        
-        FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/example/view/Main.fxml"), bundle);
+        FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/example/view/Main.fxml"), I18n.bundle());
         Parent root = loader.load();
         InputController controller = loader.getController();
         
@@ -36,8 +36,9 @@ public class App extends Application {
         Image icon = new Image(getClass().getResourceAsStream("/com/example/logo.png"));
         stage.getIcons().add(icon);
         stage.setTitle("TypO");
-        stage.setWidth(600);
-        stage.setHeight(420);
+        Rectangle2D screen = Screen.getPrimary().getVisualBounds();
+        stage.setWidth(Math.min(1200, screen.getWidth() * 0.9));
+        stage.setHeight(Math.min(1000, screen.getHeight() * 0.9));
         
         Theme.apply(scene);
         Motion.installPopupAnimations();
@@ -46,6 +47,9 @@ public class App extends Application {
         stage.setScene(scene);
         stage.show();
         controller.install(stage);
-        OpenRequests.setHandler(controller::openFile);
+        Platform.runLater(() -> {
+            controller.offerRecovery();
+            OpenRequests.setHandler(controller::openFile);
+        });
     }
 }

@@ -24,15 +24,16 @@ public class UnsavedChanges {
 
     private final List<Page> pages;
     private final DocumentSession session;
-    private final Runnable save;
+    private final Runnable save, onClean;
     private final PauseTransition debounce = new PauseTransition(Duration.millis(300));
     private Stage stage;
     private boolean baselinePending = true;
 
-    public UnsavedChanges(List<Page> pages, DocumentSession session, Runnable save) {
+    public UnsavedChanges(List<Page> pages, DocumentSession session, Runnable save, Runnable onClean) {
         this.pages = pages;
         this.session = session;
         this.save = save;
+        this.onClean = onClean;
         debounce.setOnFinished(e -> refresh());
     }
 
@@ -50,6 +51,12 @@ public class UnsavedChanges {
 
     public void expectBaseline() {
         baselinePending = true;
+    }
+
+    public void recovered() {
+        baselinePending = false;
+        session.markSaved(null);
+        refresh();
     }
 
     public void settled() {
@@ -102,6 +109,8 @@ public class UnsavedChanges {
     }
 
     private void updateTitle(boolean modified) {
+        if (!modified && !baselinePending)
+            onClean.run();
         if (stage == null)
             return;
         Path file = session.getCurrentFile();

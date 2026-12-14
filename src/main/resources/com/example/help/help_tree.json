@@ -29,11 +29,18 @@
 
     {"id": "q_text", "type": "question", "yes": "q_text1", "no": "q_textbox"},
     {"id": "q_text1", "type": "question", "yes": "text_format", "no": "q_text2"},
-    {"id": "q_text2", "type": "question", "yes": "text_align", "no": "text_link"},
+    {"id": "q_text2", "type": "question", "yes": "text_align", "no": "q_par1"},
+    {"id": "q_par1", "type": "question", "yes": "text_list", "no": "q_par2"},
+    {"id": "q_par2", "type": "question", "yes": "text_spacing", "no": "q_par3"},
+    {"id": "q_par3", "type": "question", "yes": "q_par4", "no": "q_find"},
+    {"id": "q_par4", "type": "question", "yes": "text_toc", "no": "text_titles"},
+    {"id": "q_find", "type": "question", "yes": "text_find", "no": "q_spell"},
+    {"id": "q_spell", "type": "question", "yes": "text_spelling", "no": "text_link"},
     {"id": "q_textbox", "type": "question", "yes": "q_tb", "no": "q_arrange"},
     {"id": "q_tb", "type": "question", "yes": "text_move", "no": "textbox_edit"},
 
-    {"id": "q_arrange", "type": "question", "yes": "q_arr1", "no": "q_code"},
+    {"id": "q_arrange", "type": "question", "yes": "q_push", "no": "q_code"},
+    {"id": "q_push", "type": "question", "yes": "object_push", "no": "q_arr1"},
     {"id": "q_arr1", "type": "question", "yes": "layers", "no": "snap_guides"},
 
     {"id": "q_code", "type": "question", "yes": "q_code1", "no": "q_file"},
@@ -42,13 +49,18 @@
 
     {"id": "q_file", "type": "question", "yes": "q_file1", "no": "q_page"},
     {"id": "q_file1", "type": "question", "yes": "file_save", "no": "q_file2"},
-    {"id": "q_file2", "type": "question", "yes": "file_open", "no": "file_saveas"},
+    {"id": "q_file2", "type": "question", "yes": "file_open", "no": "q_file3"},
+    {"id": "q_file3", "type": "question", "yes": "file_new", "no": "q_file4"},
+    {"id": "q_file4", "type": "question", "yes": "file_print", "no": "q_file5"},
+    {"id": "q_file5", "type": "question", "yes": "file_recover", "no": "file_saveas"},
 
     {"id": "q_page", "type": "question", "yes": "q_page1", "no": "q_view"},
-    {"id": "q_page1", "type": "question", "yes": "page_new", "no": "page_manage"},
+    {"id": "q_page1", "type": "question", "yes": "page_new", "no": "q_page2"},
+    {"id": "q_page2", "type": "question", "yes": "page_manage", "no": "page_header"},
     {"id": "q_view", "type": "question", "yes": "view_navigate", "no": "q_settings"},
 
-    {"id": "q_settings", "type": "question", "yes": "q_set1", "no": "not_found"},
+    {"id": "q_settings", "type": "question", "yes": "q_set1", "no": "q_keys"},
+    {"id": "q_keys", "type": "question", "yes": "shortcuts", "no": "not_found"},
     {"id": "q_set1", "type": "question", "yes": "settings_margins", "no": "q_set2"},
     {"id": "q_set2", "type": "question", "yes": "settings_page_numbers", "no": "settings_colors"},
 
@@ -369,6 +381,11 @@
       {"type": "key", "keys": "Ctrl + S", "ms": 1600},
       {"type": "caption", "cap": 1, "ms": 2400}
     ]},
+    {"id": "shortcuts", "type": "leaf"},
+    {"id": "text_find", "type": "leaf"},
+    {"id": "file_new", "type": "leaf"},
+    {"id": "file_print", "type": "leaf"},
+    {"id": "file_recover", "type": "leaf"},
     {"id": "file_open", "type": "leaf"},
     {"id": "file_saveas", "type": "leaf"},
 
@@ -412,10 +429,18 @@
     ]},
     {"id": "settings_colors", "type": "leaf", "demo": [
       {"type": "caption", "cap": 0, "par": true},
-      {"type": "menu", "caps": [1, 2, 3, 4, 5], "hl": 0, "x": 200, "y": 20, "ms": 1400},
-      {"type": "menu", "caps": [1, 2, 3, 4, 5], "hl": 1, "x": 200, "y": 20, "ms": 1400}
+      {"type": "menu", "caps": [1, 2, 3, 4, 5], "hl": 1, "x": 200, "y": 20, "ms": 1400},
+      {"type": "menu", "caps": [1, 2, 3, 4, 5], "hl": 2, "x": 200, "y": 20, "ms": 1400}
     ]},
 
+    {"id": "text_list", "type": "leaf"},
+    {"id": "text_spacing", "type": "leaf"},
+    {"id": "text_titles", "type": "leaf"},
+    {"id": "text_toc", "type": "leaf"},
+    {"id": "page_header", "type": "leaf"},
+
+    {"id": "text_spelling", "type": "leaf"},
+    {"id": "object_push", "type": "leaf"},
     {"id": "not_found", "type": "leaf"}
   ]
 }
