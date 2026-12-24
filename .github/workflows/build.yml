@@ -6,13 +6,14 @@ on:
       - 'v*'
 
 permissions:
-  contents: write 
+  contents: write
 
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -134,25 +135,28 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build Native Executable (macOS)
-        if: matrix.os == 'macos-latest'
+        if: runner.os == 'macOS'
         run: |
+          mkdir -p staging output
+          cp target/TypO.jar staging/
+          MAC_VERSION=$(echo "$APP_VERSION" | sed -E 's/^0(\.|$)/1\1/')
           jpackage \
             --type dmg \
             --name TypO \
-            --app-version "$APP_VERSION" \
-            --input target/ \
+            --app-version "$MAC_VERSION" \
+            --input staging/ \
             --main-jar TypO.jar \
             --main-class com.example.Launcher \
+            --icon src/main/resources/com/example/logo.icns \
             --file-associations packaging/docx.properties \
             --dest output/
-          mv output/*.dmg TypO-mac.dmg
+          mv output/*.dmg "TypO-mac-${{ runner.arch }}.dmg"
 
       - name: Upload macOS Artifacts to Release
-        if: matrix.os == 'macos-latest'
+        if: runner.os == 'macOS'
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            TypO-mac.dmg
+          files: TypO-mac-*.dmg
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
